@@ -1,0 +1,70 @@
+{
+	"id": "/",
+	"name": "DevHub — Software Engineers Hub",
+	"short_name": "DevHub",
+	"description": "Craft AI-powered engineering CVs, ship side projects, and find technical co-founders on DevHub.",
+	"start_url": "/?source=pwa",
+	"scope": "/",
+	"display": "standalone",
+	"display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+	"orientation": "portrait-primary",
+	"background_color": "#09090b",
+	"theme_color": "#09090b",
+	"categories": ["developer", "productivity", "social"],
+	"icons": [
+		{
+			"src": "/icons/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		},
+		{
+			"src": "/favicon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any"
+		}
+	],
+	"shortcuts": [
+		{
+			"name": "Ship a Project",
+			"short_name": "Ship",
+			"description": "Publish a new side project or startup pitch",
+			"url": "/projects/new",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		},
+		{
+			"name": "CV Studio",
+			"short_name": "CV Studio",
+			"description": "Open your AI-powered engineering CV builder",
+			"url": "/cv",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		},
+		{
+			"name": "Startups & Co-Founders",
+			"short_name": "Startups",
+			"description": "Browse open technical co-founder roles",
+			"url": "/startups",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		},
+		{
+			"name": "Messages",
+			"short_name": "Messages",
+			"description": "Open your co-founder & builder inbox",
+			"url": "/messages",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+		}
+	]
+}
