@@ -1,0 +1,19 @@
+app = "sehub-db"
+primary_region = "fra"
+
+[build]
+  image = "pgvector/pgvector:pg16"
+
+[env]
+  POSTGRES_USER = "devhub"
+  POSTGRES_DB = "devhub"
+  PGDATA = "/var/lib/postgresql/data/pgdata"
+
+[[mounts]]
+  source = "sehub_pgdata"
+  destination = "/var/lib/postgresql/data"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

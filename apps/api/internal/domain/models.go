@@ -1,0 +1,65 @@
+package domain
+
+import "time"
+
+type AvailabilityStatus string
+
+const (
+	AvailabilityLookingForCofounder AvailabilityStatus = "looking_for_cofounder"
+	AvailabilityOpenToSideProjects  AvailabilityStatus = "open_to_side_projects"
+	AvailabilityOpenToWork          AvailabilityStatus = "open_to_work"
+	AvailabilityHiring              AvailabilityStatus = "hiring"
+	AvailabilityNotLooking          AvailabilityStatus = "not_looking"
+)
+
+func IsValidAvailability(v string) bool {
+	switch AvailabilityStatus(v) {
+	case AvailabilityLookingForCofounder,
+		AvailabilityOpenToSideProjects,
+		AvailabilityOpenToWork,
+		AvailabilityHiring,
+		AvailabilityNotLooking:
+		return true
+	default:
+		return false
+	}
+}
+
+type User struct {
+	ID           string    `json:"id"`
+	Email        string    `json:"email"`
+	Username     string    `json:"username"`
+	PasswordHash *string   `json:"-"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type Profile struct {
+	UserID          string             `json:"user_id"`
+	DisplayName     string             `json:"display_name"`
+	Headline        string             `json:"headline"`
+	Bio             string             `json:"bio"`
+	Location        string             `json:"location"`
+	AvatarURL       string             `json:"avatar_url"`
+	GitHubURL       string             `json:"github_url"`
+	LinkedInURL     string             `json:"linkedin_url"`
+	WebsiteURL      string             `json:"website_url"`
+	Availability    AvailabilityStatus `json:"availability"`
+	YearsExperience int                `json:"years_experience"`
+	Skills          []string           `json:"skills"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+}
+
+type AuthenticatedUser struct {
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	Username  string    `json:"username"`
+	CreatedAt time.Time `json:"created_at"`
+	Profile   Profile   `json:"profile"`
+}
+
+type PublicProfile struct {
+	Username  string    `json:"username"`
+	CreatedAt time.Time `json:"created_at"`
+	Profile   Profile   `json:"profile"`
+}

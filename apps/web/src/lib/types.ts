@@ -1,0 +1,328 @@
+export type AvailabilityStatus =
+	| 'looking_for_cofounder'
+	| 'open_to_side_projects'
+	| 'open_to_work'
+	| 'hiring'
+	| 'not_looking';
+
+export interface Profile {
+	user_id: string;
+	display_name: string;
+	headline: string;
+	bio: string;
+	location: string;
+	avatar_url: string;
+	github_url: string;
+	linkedin_url: string;
+	website_url: string;
+	availability: AvailabilityStatus;
+	years_experience: number;
+	skills: string[];
+	updated_at: string;
+}
+
+export interface AuthenticatedUser {
+	id: string;
+	email: string;
+	username: string;
+	created_at: string;
+	profile: Profile;
+}
+
+export interface PublicProfile {
+	username: string;
+	created_at: string;
+	profile: Profile;
+}
+
+export const AVAILABILITY_META: Record<
+	AvailabilityStatus,
+	{ label: string; badgeClass: string; description: string }
+> = {
+	looking_for_cofounder: {
+		label: 'Looking for Co-Founder',
+		badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+		description: 'Actively looking to team up and launch a startup'
+	},
+	open_to_side_projects: {
+		label: 'Open to Side Projects',
+		badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+		description: 'Down to hack on weekend builds and open source'
+	},
+	open_to_work: {
+		label: 'Open to Work',
+		badgeClass: 'border-violet-500/40 bg-violet-500/15 text-violet-300',
+		description: 'Exploring full-time or founding engineer roles'
+	},
+	hiring: {
+		label: 'Hiring Engineers',
+		badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+		description: 'Recruiting engineers or early team members'
+	},
+	not_looking: {
+		label: 'Just Sharing Builds',
+		badgeClass: 'border-zinc-700 bg-zinc-800/70 text-zinc-300',
+		description: 'Sharing projects and connecting with builders'
+	}
+};
+
+// --- Phase 2: AI-Powered CV Builder Types ---
+
+export type CVTemplate = 'classic' | 'modern';
+
+export interface CVExperience {
+	id: string;
+	company: string;
+	role: string;
+	location: string;
+	start_date: string;
+	end_date: string;
+	highlights: string[];
+}
+
+export interface CVProject {
+	id: string;
+	name: string;
+	url: string;
+	tech: string[];
+	description: string;
+}
+
+export interface CVEducation {
+	id: string;
+	school: string;
+	degree: string;
+	period: string;
+}
+
+export interface CVContent {
+	full_name: string;
+	title: string;
+	email: string;
+	location: string;
+	website: string;
+	github: string;
+	linkedin: string;
+	summary: string;
+	skills: string[];
+	experience: CVExperience[];
+	projects: CVProject[];
+	education: CVEducation[];
+}
+
+export interface CV {
+	id: string;
+	user_id: string;
+	author_username?: string;
+	title: string;
+	share_slug: string;
+	template: CVTemplate;
+	is_public: boolean;
+	content: CVContent;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface BulletVariant {
+	style: string;
+	text: string;
+	rationale: string;
+}
+
+export interface EnhanceBulletResponse {
+	critique: string;
+	variants: BulletVariant[];
+	provider: string;
+}
+
+export interface TailorBulletSuggestion {
+	company: string;
+	original: string;
+	suggested: string;
+	reason: string;
+}
+
+export interface TailorCVResponse {
+	match_score: number;
+	matched_skills: string[];
+	missing_skills: string[];
+	tailored_summary: string;
+	bullet_suggestions: TailorBulletSuggestion[];
+	advice: string[];
+	provider: string;
+}
+
+// --- Phase 3: Project Publishing & Interactive Feed Types ---
+
+export type ProjectStage = 'idea' | 'building' | 'launched' | 'growing';
+
+export interface ProjectAuthor {
+	user_id: string;
+	username: string;
+	display_name: string;
+	headline: string;
+	avatar_url: string;
+	availability: AvailabilityStatus;
+}
+
+export interface Project {
+	id: string;
+	slug: string;
+	title: string;
+	tagline: string;
+	description: string;
+	stage: ProjectStage;
+	looking_for_cofounder: boolean;
+	tech_stack: string[];
+	open_roles: string[];
+	repo_url: string;
+	demo_url: string;
+	cover_image_url: string;
+	upvotes_count: number;
+	comments_count: number;
+	has_upvoted: boolean;
+	has_bookmarked: boolean;
+	author: ProjectAuthor;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ProjectComment {
+	id: string;
+	project_id: string;
+	parent_id?: string | null;
+	body: string;
+	author: ProjectAuthor;
+	created_at: string;
+	updated_at: string;
+}
+
+export const PROJECT_STAGE_META: Record<ProjectStage, { label: string; badgeClass: string }> = {
+	idea: {
+		label: 'Idea',
+		badgeClass: 'border-violet-500/35 bg-violet-500/10 text-violet-300'
+	},
+	building: {
+		label: 'Building',
+		badgeClass: 'border-sky-500/35 bg-sky-500/10 text-sky-300'
+	},
+	launched: {
+		label: 'Launched',
+		badgeClass: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+	},
+	growing: {
+		label: 'Growing',
+		badgeClass: 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+	}
+};
+
+// --- Phase 4: Discovery, Startup Matching & Messaging Types ---
+
+export interface BuilderCard {
+	user_id: string;
+	username: string;
+	display_name: string;
+	headline: string;
+	bio: string;
+	location: string;
+	avatar_url: string;
+	github_url: string;
+	availability: AvailabilityStatus;
+	years_experience: number;
+	skills: string[];
+	projects_count: number;
+	public_cv_slug?: string;
+	match_score?: number;
+	created_at: string;
+}
+
+export interface StartupCard extends Project {
+	match_score?: number;
+}
+
+export interface Participant {
+	user_id: string;
+	username: string;
+	display_name: string;
+	headline: string;
+	avatar_url: string;
+}
+
+export type ConnectionStatus = 'pending' | 'accepted' | 'declined';
+
+export interface ConnectionRequest {
+	id: string;
+	sender: Participant;
+	recipient: Participant;
+	project_id?: string | null;
+	project_slug?: string;
+	project_title?: string;
+	role_title: string;
+	pitch: string;
+	status: ConnectionStatus;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ConversationSummary {
+	id: string;
+	peer: Participant;
+	project_slug?: string;
+	project_title?: string;
+	last_message: string;
+	last_message_at?: string | null;
+	updated_at: string;
+}
+
+export interface Message {
+	id: string;
+	conversation_id: string;
+	sender: Participant;
+	body: string;
+	created_at: string;
+}
+
+// --- Phase 5: Helper AI ("Hub Copilot") & 50k Free-Plan Quota Types ---
+
+export interface AIQuota {
+	user_id: string;
+	plan: 'free' | 'pro' | string;
+	token_limit: number;
+	tokens_used: number;
+	tokens_remaining: number;
+	period_start: string;
+	updated_at: string;
+}
+
+export interface CopilotCard {
+	kind: 'builder' | 'project' | 'cv' | string;
+	title: string;
+	subtitle: string;
+	href: string;
+	badge?: string;
+}
+
+export interface CopilotToolEvent {
+	tool: string;
+	label: string;
+}
+
+export interface CopilotThread {
+	id: string;
+	user_id: string;
+	title: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface CopilotMessage {
+	id: string;
+	thread_id: string;
+	role: 'user' | 'assistant';
+	content: string;
+	cards: CopilotCard[];
+	tool_events: CopilotToolEvent[];
+	tokens_used: number;
+	model?: string;
+	created_at: string;
+}

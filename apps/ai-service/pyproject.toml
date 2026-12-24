@@ -1,0 +1,35 @@
+[project]
+name = "devhub-ai-service"
+version = "0.1.0"
+description = "LangChain & LangGraph AI microservice for Software Engineers Hub"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "httpx>=0.28.0",
+    "langchain-core>=0.3.30",
+    "langgraph>=0.2.60",
+    "langchain-google-genai>=2.0.9",
+    "langchain-openai>=0.3.0",
+    "langsmith>=0.2.0",
+    "psycopg[binary]>=3.2.0",
+    "sse-starlette>=2.2.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

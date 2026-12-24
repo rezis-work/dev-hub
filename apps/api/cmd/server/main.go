@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/devhub/software-engineer-hub/apps/api/internal/ai"
+	"github.com/devhub/software-engineer-hub/apps/api/internal/config"
+	"github.com/devhub/software-engineer-hub/apps/api/internal/database"
+	"github.com/devhub/software-engineer-hub/apps/api/internal/httpserver"
+	"github.com/devhub/software-engineer-hub/apps/api/internal/repository"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	cfg := config.Load()
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	// PostgreSQL pool + automatic embedded migrations on startup
+	var dbPool *pgxpool.Pool
+	var authStore repository.AuthStore
+	var cvStore repository.CVStore
+	var projectStore repository.ProjectStore
+	var discoveryStore repository.DiscoveryStore
+	var copilotStore repository.CopilotStore
+	if cfg.DatabaseURL != "" {
+		pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+		if err != nil {
+			logger.Warn("postgres_pool_init_failed", "error", err)
+		} else {
+			dbPool = pool
+			defer dbPool.Close()
+			authStore = repository.NewPostgresAuthStore(dbPool)
+			cvStore = repository.NewPostgresCVStore(dbPool)
+			projectStore = repository.NewPostgresProjectStore(dbPool)
+			discoveryStore = repository.NewPostgresDiscoveryStore(dbPool)
+			copilotStore = repository.NewPostgresCopilotStore(dbPool)
+
+			migrateCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			if err := database.Migrate(migrateCtx, dbPool, logger); err != nil {
+				logger.Warn("postgres_migration_deferred", "error", err)
+			}
+			cancel()
+		}
+	}
+
+	// Redis client
+	var rdb *redis.Client
+	if cfg.RedisURL != "" {
+		opts, err := redis.ParseURL(cfg.RedisURL)
+		if err != nil {
+			logger.Warn("redis_url_parse_failed", "error", err)
+		} else {
+			rdb = redis.NewClient(opts)
+			defer rdb.Close()
+		}
+	}
+
+	aiClient := ai.NewClient(cfg.AIServiceURL, cfg.InternalAIToken)
+	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore)
+
+	httpServer := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		logger.Info("devhub_api_starting", "port", cfg.Port, "env", cfg.Env)
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("http_server_failed", "error", err)
+			os.Exit(1)
+		}
+	}()
+
+	<-ctx.Done()
+	logger.Info("devhub_api_shutting_down")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		logger.Error("graceful_shutdown_failed", "error", err)
+	}
+}
