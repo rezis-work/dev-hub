@@ -190,19 +190,34 @@
 				>
 					<div>
 						<div class="flex items-start justify-between gap-3">
-							<div class="min-w-0">
-								<div class="flex flex-wrap items-center gap-2">
-									<a
-										href={`/@${b.username}`}
-										class="text-base font-semibold text-zinc-100 hover:text-emerald-300"
+							<div class="flex min-w-0 items-start gap-3">
+								{#if b.avatar_url}
+									<img
+										src={b.avatar_url}
+										alt={b.display_name}
+										class="h-10 w-10 shrink-0 rounded-xl border border-zinc-800 object-cover"
+									/>
+								{:else}
+									<span
+										class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 font-mono text-xs font-bold text-emerald-300"
 									>
-										{b.display_name}
-									</a>
-									<span class="font-mono text-xs text-zinc-500">@{b.username}</span>
-								</div>
-								{#if b.headline}
-									<p class="mt-0.5 text-xs text-zinc-300">{b.headline}</p>
+										{b.display_name.slice(0, 2).toUpperCase()}
+									</span>
 								{/if}
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2">
+										<a
+											href={`/@${b.username}`}
+											class="text-base font-semibold text-zinc-100 hover:text-emerald-300"
+										>
+											{b.display_name}
+										</a>
+										<span class="font-mono text-xs text-zinc-500">@{b.username}</span>
+									</div>
+									{#if b.headline}
+										<p class="mt-0.5 text-xs text-zinc-300">{b.headline}</p>
+									{/if}
+								</div>
 							</div>
 
 							{#if b.match_score && b.match_score > 0}

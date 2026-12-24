@@ -26,6 +26,7 @@ type Server struct {
 	projectStore   repository.ProjectStore
 	discoveryStore repository.DiscoveryStore
 	copilotStore   repository.CopilotStore
+	mediaStore     repository.MediaStore
 	broker         *messaging.Broker
 	router         chi.Router
 }
@@ -41,7 +42,12 @@ func New(
 	projectStore repository.ProjectStore,
 	discoveryStore repository.DiscoveryStore,
 	copilotStore repository.CopilotStore,
+	mediaStore ...repository.MediaStore,
 ) *Server {
+	var ms repository.MediaStore
+	if len(mediaStore) > 0 {
+		ms = mediaStore[0]
+	}
 	s := &Server{
 		cfg:            cfg,
 		logger:         logger,
@@ -53,6 +59,7 @@ func New(
 		projectStore:   projectStore,
 		discoveryStore: discoveryStore,
 		copilotStore:   copilotStore,
+		mediaStore:     ms,
 		broker:         messaging.NewBroker(),
 	}
 	s.router = s.buildRouter()
@@ -147,6 +154,10 @@ func (s *Server) buildRouter() chi.Router {
 			r.Get("/conversations/{id}", s.handleListMessages)
 			r.Post("/conversations/{id}", s.handleSendMessage)
 		})
+
+		// Media Uploads (Profile Avatars & Project/Startup Cover Images)
+		r.Get("/media/{id}", s.handleServeMedia)
+		r.With(s.requireAuth, s.rateLimitByIP("media_upload", 30, time.Minute)).Post("/uploads/image", s.handleUploadImage)
 
 		// Phase 5: Helper AI ("Hub Copilot") & 50k Free-Plan Token Quota
 		r.Route("/ai", func(r chi.Router) {

@@ -92,7 +92,15 @@
 						href={`/@${data.user.username}`}
 						class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
 					>
-						<User class="h-3.5 w-3.5 text-emerald-400" />
+						{#if data.user.profile.avatar_url}
+							<img
+								src={data.user.profile.avatar_url}
+								alt={data.user.profile.display_name}
+								class="h-4 w-4 rounded-full object-cover ring-1 ring-zinc-700"
+							/>
+						{:else}
+							<User class="h-3.5 w-3.5 text-emerald-400" />
+						{/if}
 						<span class="hidden sm:inline">@{data.user.username}</span>
 					</a>
 					<a

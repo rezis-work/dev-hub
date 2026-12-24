@@ -203,6 +203,19 @@
 						</a>
 						<p class="mt-1 text-sm text-zinc-300">{st.tagline}</p>
 
+						{#if st.cover_image_url}
+							<a
+								href={`/projects/${st.slug}`}
+								class="mt-3.5 block overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-950"
+							>
+								<img
+									src={st.cover_image_url}
+									alt={st.title}
+									class="h-40 w-full object-cover transition duration-300 hover:scale-[1.02]"
+								/>
+							</a>
+						{/if}
+
 						{#if st.open_roles.length > 0}
 							<div class="mt-4">
 								<p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">

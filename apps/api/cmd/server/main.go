@@ -33,6 +33,7 @@ func main() {
 	var projectStore repository.ProjectStore
 	var discoveryStore repository.DiscoveryStore
 	var copilotStore repository.CopilotStore
+	var mediaStore repository.MediaStore
 	if cfg.DatabaseURL != "" {
 		pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -45,6 +46,7 @@ func main() {
 			projectStore = repository.NewPostgresProjectStore(dbPool)
 			discoveryStore = repository.NewPostgresDiscoveryStore(dbPool)
 			copilotStore = repository.NewPostgresCopilotStore(dbPool)
+			mediaStore = repository.NewPostgresMediaStore(dbPool)
 
 			migrateCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			if err := database.Migrate(migrateCtx, dbPool, logger); err != nil {
@@ -67,7 +69,7 @@ func main() {
 	}
 
 	aiClient := ai.NewClient(cfg.AIServiceURL, cfg.InternalAIToken)
-	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore)
+	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore, mediaStore)
 
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,

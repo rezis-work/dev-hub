@@ -8,6 +8,14 @@ const optionalUrl = z
 	.trim()
 	.refine((v) => v === '' || /^https?:\/\/.+/.test(v), 'Must start with http:// or https://');
 
+const optionalImageUrl = z
+	.string()
+	.trim()
+	.refine(
+		(v) => v === '' || /^https?:\/\/.+/.test(v) || /^\/api\/media\/[a-zA-Z0-9-]+$/.test(v),
+		'Upload an image or provide a valid http(s) URL'
+	);
+
 const projectSchema = z.object({
 	title: z.string().trim().min(2, 'Title must be at least 2 characters').max(100),
 	tagline: z.string().trim().min(5, 'Tagline must be at least 5 characters').max(160),
@@ -18,7 +26,7 @@ const projectSchema = z.object({
 	openRolesCsv: z.string(),
 	repoUrl: optionalUrl,
 	demoUrl: optionalUrl,
-	coverImageUrl: optionalUrl
+	coverImageUrl: optionalImageUrl
 });
 
 export const load: PageServerLoad = async ({ locals }) => {

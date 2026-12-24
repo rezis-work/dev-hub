@@ -396,13 +396,15 @@ func validateProjectRequest(req upsertProjectRequest) (upsertProjectRequest, str
 	}
 
 	for field, rawURL := range map[string]string{
-		"repo_url":        req.RepoURL,
-		"demo_url":        req.DemoURL,
-		"cover_image_url": req.CoverImageURL,
+		"repo_url": req.RepoURL,
+		"demo_url": req.DemoURL,
 	} {
 		if rawURL != "" && !isValidHTTPURL(rawURL) {
 			return req, field + " must be a valid http(s) URL"
 		}
+	}
+	if req.CoverImageURL != "" && !isValidImageURL(req.CoverImageURL) {
+		return req, "cover_image_url must be a valid image upload or http(s) URL"
 	}
 
 	req.TechStack = sanitizeSkills(req.TechStack)

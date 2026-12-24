@@ -97,7 +97,6 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for field, rawURL := range map[string]string{
-		"avatar_url":   req.AvatarURL,
 		"github_url":   req.GitHubURL,
 		"linkedin_url": req.LinkedInURL,
 		"website_url":  req.WebsiteURL,
@@ -108,6 +107,10 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+	if trimmed := strings.TrimSpace(req.AvatarURL); trimmed != "" && !isValidImageURL(trimmed) {
+		writeError(w, http.StatusBadRequest, "avatar_url must be a valid image upload or http(s) URL")
+		return
 	}
 
 	cleanedSkills := sanitizeSkills(req.Skills)

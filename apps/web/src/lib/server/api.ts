@@ -435,6 +435,34 @@ export function createProject(
 	});
 }
 
+export function updateProject(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	slug: string,
+	payload: {
+		title: string;
+		tagline: string;
+		description: string;
+		stage: ProjectStage;
+		looking_for_cofounder: boolean;
+		tech_stack: string[];
+		open_roles: string[];
+		repo_url: string;
+		demo_url: string;
+		cover_image_url: string;
+	}
+) {
+	return apiRequest<{ project: Project }>(
+		fetchFn,
+		`/api/v1/projects/${encodeURIComponent(slug)}`,
+		{
+			method: 'PUT',
+			sessionToken,
+			body: payload
+		}
+	);
+}
+
 export function deleteProject(fetchFn: typeof fetch, sessionToken: string, slug: string) {
 	return apiRequest<{ ok: boolean }>(fetchFn, `/api/v1/projects/${encodeURIComponent(slug)}`, {
 		method: 'DELETE',

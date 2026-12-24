@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { ActionData } from './$types';
+	import ImageUploader from '$lib/components/ImageUploader.svelte';
 	import { PROJECT_STAGE_META, type ProjectStage } from '$lib/types';
 	import { ArrowLeft, Plus, Rocket, Users, X } from '@lucide/svelte';
 
@@ -9,6 +10,7 @@
 	let submitting = $state(false);
 	let stage = $state<ProjectStage>('building');
 	let lookingForCofounder = $state(false);
+	let coverImageUrl = $state('');
 
 	let techStack = $state<string[]>(['Go', 'SvelteKit']);
 	let techInput = $state('');
@@ -263,15 +265,12 @@
 				/>
 			</div>
 			<div class="sm:col-span-2">
-				<label for="coverImageUrl" class="block text-xs font-medium text-zinc-300">
-					Cover screenshot URL (optional)
-				</label>
-				<input
-					id="coverImageUrl"
+				<ImageUploader
+					bind:value={coverImageUrl}
 					name="coverImageUrl"
-					type="url"
-					placeholder="https://..."
-					class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/60"
+					kind="project_cover"
+					variant="cover"
+					label="Project / Startup Cover Image (optional)"
 				/>
 			</div>
 		</div>

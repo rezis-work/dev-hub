@@ -10,6 +10,7 @@
 		CornerDownRight,
 		ExternalLink,
 		MessageSquare,
+		Pencil,
 		Send,
 		Trash2,
 		Users
@@ -190,6 +191,13 @@
 				</button>
 
 				{#if data.isOwner}
+					<a
+						href={`/projects/${data.project.slug}/edit`}
+						class="inline-flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100"
+						title="Edit project & cover image"
+					>
+						<Pencil class="h-4 w-4" />
+					</a>
 					<button
 						type="button"
 						onclick={removeProject}

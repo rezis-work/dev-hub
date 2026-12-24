@@ -8,12 +8,20 @@ const optionalUrl = z
 	.trim()
 	.refine((v) => v === '' || /^https?:\/\/.+/.test(v), 'Must start with http:// or https://');
 
+const optionalImageUrl = z
+	.string()
+	.trim()
+	.refine(
+		(v) => v === '' || /^https?:\/\/.+/.test(v) || /^\/api\/media\/[a-zA-Z0-9-]+$/.test(v),
+		'Upload an image or provide a valid http(s) URL'
+	);
+
 const profileSchema = z.object({
 	displayName: z.string().trim().min(2, 'Display name must be at least 2 characters').max(80),
 	headline: z.string().trim().max(140),
 	bio: z.string().trim().max(2000),
 	location: z.string().trim().max(80),
-	avatarUrl: optionalUrl,
+	avatarUrl: optionalImageUrl,
 	githubUrl: optionalUrl,
 	linkedinUrl: optionalUrl,
 	websiteUrl: optionalUrl,

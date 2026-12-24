@@ -1,20 +1,32 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
+	import ImageUploader from '$lib/components/ImageUploader.svelte';
 	import { AVAILABILITY_META, type AvailabilityStatus } from '$lib/types';
 	import { CheckCircle2, ExternalLink, Plus, Save, X } from '@lucide/svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let saving = $state(false);
+	let avatarUrl = $state('');
 	let skills = $state<string[]>([]);
 	let skillInput = $state('');
 	let selectedAvailability = $state<AvailabilityStatus>('open_to_side_projects');
 
 	$effect(() => {
+		avatarUrl = data.user.profile.avatar_url ?? '';
 		skills = [...(data.user.profile.skills ?? [])];
 		selectedAvailability = data.user.profile.availability;
 	});
+
+	const initials = $derived(
+		data.user.profile.display_name
+			.split(' ')
+			.map((p) => p[0])
+			.join('')
+			.slice(0, 2)
+			.toUpperCase()
+	);
 
 	const availabilityOptions = Object.entries(AVAILABILITY_META) as [
 		AvailabilityStatus,
@@ -92,6 +104,15 @@
 				};
 			}).destroy}
 	>
+		<ImageUploader
+			bind:value={avatarUrl}
+			name="avatarUrl"
+			kind="avatar"
+			variant="avatar"
+			label="Profile Photo"
+			fallbackText={initials}
+		/>
+
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>
 				<label for="displayName" class="block text-xs font-medium text-zinc-300">Display name</label>
@@ -253,7 +274,7 @@
 					class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/60"
 				/>
 			</div>
-			<div>
+			<div class="sm:col-span-2">
 				<label for="websiteUrl" class="block text-xs font-medium text-zinc-300">Personal website</label>
 				<input
 					id="websiteUrl"
@@ -261,17 +282,6 @@
 					type="url"
 					value={data.user.profile.website_url}
 					placeholder="https://yourdomain.dev"
-					class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/60"
-				/>
-			</div>
-			<div>
-				<label for="avatarUrl" class="block text-xs font-medium text-zinc-300">Avatar image URL</label>
-				<input
-					id="avatarUrl"
-					name="avatarUrl"
-					type="url"
-					value={data.user.profile.avatar_url}
-					placeholder="https://avatars.githubusercontent.com/u/..."
 					class="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/60"
 				/>
 			</div>
