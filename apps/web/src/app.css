@@ -6,6 +6,11 @@
 	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+.bg-grid-subtle {
+	background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+	background-size: 24px 24px;
+}
+
 @media print {
 	@page {
 		margin: 0.45in;

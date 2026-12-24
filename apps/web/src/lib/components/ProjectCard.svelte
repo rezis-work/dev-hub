@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { PROJECT_STAGE_META, type Project } from '$lib/types';
+	import type { Project, ProjectStage } from '$lib/types';
 	import {
-		ArrowBigUp,
+		ArrowUpRight,
 		Bookmark,
+		ChevronUp,
 		Code2,
-		ExternalLink,
 		MessageSquare,
 		Users
 	} from '@lucide/svelte';
 
 	let {
 		project,
+		rank,
 		isAuthenticated = false,
 		onTagClick
 	}: {
 		project: Project;
+		rank?: number;
 		isAuthenticated?: boolean;
 		onTagClick?: (tag: string) => void;
 	} = $props();
@@ -32,7 +34,35 @@
 		bookmarked = project.has_bookmarked;
 	});
 
-	const stageMeta = $derived(PROJECT_STAGE_META[project.stage] ?? PROJECT_STAGE_META.building);
+	const stageDot: Record<ProjectStage, { label: string; dot: string; text: string }> = {
+		idea: { label: 'Idea', dot: 'bg-violet-400', text: 'text-violet-300/90' },
+		building: { label: 'Building', dot: 'bg-sky-400', text: 'text-sky-300/90' },
+		launched: { label: 'Launched', dot: 'bg-emerald-400', text: 'text-emerald-300/90' },
+		growing: { label: 'Growing', dot: 'bg-amber-400', text: 'text-amber-300/90' }
+	};
+
+	const stageInfo = $derived(stageDot[project.stage] ?? stageDot.building);
+
+	const initials = $derived(
+		project.author.display_name
+			.split(' ')
+			.map((p) => p[0])
+			.join('')
+			.slice(0, 2)
+			.toUpperCase()
+	);
+
+	function relativeTime(iso: string): string {
+		const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+		if (diffSec < 60) return 'just now';
+		const mins = Math.floor(diffSec / 60);
+		if (mins < 60) return `${mins}m ago`;
+		const hrs = Math.floor(mins / 60);
+		if (hrs < 24) return `${hrs}h ago`;
+		const days = Math.floor(hrs / 24);
+		if (days < 30) return `${days}d ago`;
+		return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+	}
 
 	async function handleUpvote() {
 		if (!isAuthenticated) {
@@ -94,139 +124,151 @@
 </script>
 
 <article
-	class="group flex gap-4 rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-5 transition hover:border-zinc-700"
+	class="group relative flex items-start gap-4 border-b border-zinc-800/75 px-4 py-5 transition-colors last:border-b-0 hover:bg-zinc-900/45 sm:px-5"
 >
-	<!-- Upvote Column -->
-	<div class="flex flex-col items-center gap-2">
+	<!-- Rank + Tactile Upvote Column -->
+	<div class="flex shrink-0 items-start gap-2.5 pt-0.5">
+		{#if rank !== undefined}
+			<span
+				class="hidden w-5 pt-2 text-right font-mono text-[11px] tabular-nums text-zinc-600 sm:inline-block"
+			>
+				{String(rank).padStart(2, '0')}
+			</span>
+		{/if}
+
 		<button
 			type="button"
 			onclick={handleUpvote}
 			disabled={busyUpvote}
-			class="flex w-12 flex-col items-center justify-center rounded-xl border py-2 transition {upvoted
-				? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-				: 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100'}"
-			title="Upvote project"
+			aria-label={`Upvote ${project.title}`}
+			class="flex h-12 w-11 flex-col items-center justify-center rounded-xl border transition-all duration-150 active:scale-95 {upvoted
+				? 'border-emerald-500/50 bg-emerald-500/12 text-emerald-300 shadow-[inset_0_1px_0_rgba(52,211,153,0.25)]'
+				: 'border-zinc-800 bg-zinc-950/90 text-zinc-400 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100'}"
 		>
-			<ArrowBigUp class="h-5 w-5" />
-			<span class="font-mono text-xs font-semibold">{upvotesCount}</span>
-		</button>
-
-		<button
-			type="button"
-			onclick={handleBookmark}
-			disabled={busyBookmark}
-			class="flex h-8 w-12 items-center justify-center rounded-lg border transition {bookmarked
-				? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-				: 'border-zinc-800/80 bg-zinc-950/60 text-zinc-500 hover:border-zinc-700 hover:text-zinc-200'}"
-			title={bookmarked ? 'Remove bookmark' : 'Bookmark project'}
-		>
-			<Bookmark class="h-3.5 w-3.5" />
+			<ChevronUp class="h-4 w-4 transition-transform group-hover:-translate-y-0.5" />
+			<span class="font-mono text-xs font-semibold tabular-nums leading-none">
+				{upvotesCount}
+			</span>
 		</button>
 	</div>
 
-	<!-- Project Content -->
+	<!-- Primary Content -->
 	<div class="min-w-0 flex-1">
-		<div class="flex flex-wrap items-center gap-2">
+		<!-- Title & Inline Stage Signal -->
+		<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 			<a
 				href={`/projects/${project.slug}`}
-				class="text-base font-semibold tracking-tight text-zinc-100 transition group-hover:text-emerald-300"
+				class="text-[15px] font-semibold tracking-[-0.01em] text-zinc-100 transition-colors group-hover:text-white"
 			>
 				{project.title}
 			</a>
 
-			<span
-				class="rounded-full border px-2 py-0.5 text-[11px] font-medium {stageMeta.badgeClass}"
-			>
-				{stageMeta.label}
+			<span class="inline-flex items-center gap-1.5 text-[11px] font-medium {stageInfo.text}">
+				<span class="h-1.5 w-1.5 rounded-full {stageInfo.dot}"></span>
+				{stageInfo.label}
 			</span>
 
 			{#if project.looking_for_cofounder}
 				<span
-					class="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300"
+					class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-300 ring-1 ring-inset ring-emerald-500/25"
 				>
-					<Users class="h-3 w-3" />
-					Looking for Co-Founder
+					<Users class="h-2.5 w-2.5" />
+					Co-founder
 				</span>
 			{/if}
 		</div>
 
-		<p class="mt-1 text-sm text-zinc-300">{project.tagline}</p>
+		<!-- Crisp Tagline -->
+		<p class="mt-1 line-clamp-2 text-sm leading-relaxed text-zinc-400">
+			{project.tagline}
+		</p>
 
-		{#if project.cover_image_url}
-			<a href={`/projects/${project.slug}`} class="mt-3 block overflow-hidden rounded-xl border border-zinc-800">
-				<img
-					src={project.cover_image_url}
-					alt={project.title}
-					class="max-h-56 w-full object-cover transition duration-300 group-hover:scale-[1.01]"
-				/>
-			</a>
-		{/if}
-
+		<!-- Open Roles Strip (High Signal, Low Noise) -->
 		{#if project.open_roles.length > 0}
-			<div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-				<span class="font-medium text-zinc-500">Open roles:</span>
-				{#each project.open_roles as role}
-					<span
-						class="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-200"
+			<div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+				<span class="font-mono text-[10px] uppercase tracking-wider text-zinc-500">Hiring / Co-building:</span>
+				{#each project.open_roles.slice(0, 3) as role}
+					<a
+						href={`/projects/${project.slug}`}
+						class="rounded bg-zinc-900 px-2 py-0.5 font-medium text-emerald-300/90 ring-1 ring-inset ring-zinc-800 transition hover:ring-emerald-500/40"
 					>
 						{role}
-					</span>
+					</a>
 				{/each}
 			</div>
 		{/if}
 
-		{#if project.tech_stack.length > 0}
-			<div class="mt-3 flex flex-wrap gap-1.5">
-				{#each project.tech_stack as tag}
-					{#if onTagClick}
-						<button
-							type="button"
-							onclick={() => onTagClick(tag)}
-							class="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-400 transition hover:border-emerald-500/40 hover:text-emerald-300"
-						>
-							#{tag}
-						</button>
-					{:else}
-						<span
-							class="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-400"
-						>
-							#{tag}
-						</span>
-					{/if}
-				{/each}
-			</div>
-		{/if}
-
-		<!-- Meta Footer -->
-		<div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/70 pt-3 text-xs text-zinc-400">
-			<div class="flex flex-wrap items-center gap-3">
+		<!-- Footer Metadata & Actions Row -->
+		<div class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-zinc-500">
+				<!-- Maker Identity -->
 				<a
 					href={`/@${project.author.username}`}
-					class="font-medium text-zinc-300 hover:text-emerald-300"
+					class="inline-flex items-center gap-1.5 text-zinc-300 transition hover:text-emerald-300"
 				>
-					{project.author.display_name}
-					<span class="font-mono text-[11px] text-zinc-500">@{project.author.username}</span>
+					{#if project.author.avatar_url}
+						<img
+							src={project.author.avatar_url}
+							alt={project.author.display_name}
+							class="h-4 w-4 rounded-full object-cover ring-1 ring-zinc-700"
+						/>
+					{:else}
+						<span
+							class="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-800 font-mono text-[9px] font-semibold text-zinc-300 ring-1 ring-zinc-700/80"
+						>
+							{initials}
+						</span>
+					{/if}
+					<span class="font-medium">{project.author.display_name}</span>
 				</a>
-				<span class="text-zinc-600">&middot;</span>
+
+				<span class="text-zinc-700">&middot;</span>
+				<span class="font-mono text-[11px] tabular-nums text-zinc-500">
+					{relativeTime(project.created_at)}
+				</span>
+
+				<span class="text-zinc-700">&middot;</span>
 				<a
 					href={`/projects/${project.slug}#comments`}
-					class="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100"
+					class="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-400 transition hover:text-zinc-100"
 				>
-					<MessageSquare class="h-3.5 w-3.5" />
-					<span>{project.comments_count}</span>
+					<MessageSquare class="h-3 w-3" />
+					{project.comments_count}
 				</a>
+
+				{#if project.tech_stack.length > 0}
+					<div class="hidden sm:flex items-center gap-1 pl-1">
+						{#each project.tech_stack.slice(0, 4) as tag}
+							{#if onTagClick}
+								<button
+									type="button"
+									onclick={() => onTagClick(tag)}
+									class="rounded px-1.5 py-0.5 font-mono text-[11px] text-zinc-500 transition hover:bg-zinc-800/80 hover:text-zinc-200"
+								>
+									{tag}
+								</button>
+							{:else}
+								<span class="rounded px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
+									{tag}
+								</span>
+							{/if}
+						{/each}
+					</div>
+				{/if}
 			</div>
 
-			<div class="flex items-center gap-2">
+			<!-- Quick Links & Bookmark -->
+			<div class="flex items-center gap-1.5">
 				{#if project.repo_url}
 					<a
 						href={project.repo_url}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-700 hover:text-zinc-100"
+						class="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] text-zinc-400 transition hover:bg-zinc-800/70 hover:text-zinc-100"
+						title="Source repository"
 					>
 						<Code2 class="h-3 w-3" />
-						Code
+						<span>Repo</span>
 					</a>
 				{/if}
 				{#if project.demo_url}
@@ -234,13 +276,40 @@
 						href={project.demo_url}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-300 hover:border-zinc-700 hover:text-zinc-100"
+						class="inline-flex items-center gap-0.5 rounded-md px-2 py-1 font-mono text-[11px] text-zinc-400 transition hover:bg-zinc-800/70 hover:text-emerald-300"
+						title="Open live demo"
 					>
-						<ExternalLink class="h-3 w-3" />
-						Live
+						<span>Demo</span>
+						<ArrowUpRight class="h-3 w-3" />
 					</a>
 				{/if}
+				<button
+					type="button"
+					onclick={handleBookmark}
+					disabled={busyBookmark}
+					aria-label={bookmarked ? 'Remove bookmark' : 'Save project'}
+					class="rounded-md p-1.5 transition {bookmarked
+						? 'text-amber-300 hover:bg-amber-500/10'
+						: 'text-zinc-600 hover:bg-zinc-800/70 hover:text-zinc-200'}"
+					title={bookmarked ? 'Saved' : 'Save for later'}
+				>
+					<Bookmark class="h-3.5 w-3.5" />
+				</button>
 			</div>
 		</div>
 	</div>
+
+	<!-- Optional Framed Right Thumbnail (Keeps Feed Scannable & Dense) -->
+	{#if project.cover_image_url}
+		<a
+			href={`/projects/${project.slug}`}
+			class="hidden sm:block h-20 w-32 shrink-0 overflow-hidden rounded-lg border border-zinc-800/90 bg-zinc-950"
+		>
+			<img
+				src={project.cover_image_url}
+				alt={project.title}
+				class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+			/>
+		</a>
+	{/if}
 </article>
