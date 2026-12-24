@@ -46,7 +46,24 @@ func main() {
 			projectStore = repository.NewPostgresProjectStore(dbPool)
 			discoveryStore = repository.NewPostgresDiscoveryStore(dbPool)
 			copilotStore = repository.NewPostgresCopilotStore(dbPool)
-			mediaStore = repository.NewPostgresMediaStore(dbPool)
+			pgMediaStore := repository.NewPostgresMediaStore(dbPool)
+			mediaStore = pgMediaStore
+
+			if cfg.S3Enabled() {
+				s3Store, err := repository.NewS3MediaStore(ctx, repository.S3MediaConfig{
+					Bucket:    cfg.S3Bucket,
+					Endpoint:  cfg.S3Endpoint,
+					Region:    cfg.S3Region,
+					AccessKey: cfg.S3AccessKey,
+					SecretKey: cfg.S3SecretKey,
+				}, pgMediaStore)
+				if err != nil {
+					logger.Warn("s3_tigris_media_init_failed_using_postgres", "error", err)
+				} else {
+					mediaStore = s3Store
+					logger.Info("media_storage_enabled", "provider", "tigris/s3", "bucket", cfg.S3Bucket)
+				}
+			}
 
 			migrateCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			if err := database.Migrate(migrateCtx, dbPool, logger); err != nil {

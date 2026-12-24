@@ -21,6 +21,13 @@ type Config struct {
 	GitHubClientID       string
 	GitHubClientSecret   string
 	GitHubCallbackURL    string
+
+	// S3 / Tigris Object Storage
+	S3Bucket    string
+	S3Endpoint  string
+	S3Region    string
+	S3AccessKey string
+	S3SecretKey string
 }
 
 func (c Config) IsProd() bool {
@@ -29,6 +36,10 @@ func (c Config) IsProd() bool {
 
 func (c Config) GitHubOAuthEnabled() bool {
 	return c.GitHubClientID != "" && c.GitHubClientSecret != ""
+}
+
+func (c Config) S3Enabled() bool {
+	return c.S3Bucket != "" && c.S3AccessKey != "" && c.S3SecretKey != ""
 }
 
 func Load() Config {
@@ -53,7 +64,28 @@ func Load() Config {
 		GitHubClientID:       getEnv("GITHUB_CLIENT_ID", ""),
 		GitHubClientSecret:   getEnv("GITHUB_CLIENT_SECRET", ""),
 		GitHubCallbackURL:    getEnv("GITHUB_CALLBACK_URL", "http://localhost:8080/api/v1/auth/github/callback"),
+		S3Bucket:             firstEnv("BUCKET_NAME", "S3_BUCKET"),
+		S3Endpoint:           firstEnv("AWS_ENDPOINT_URL_S3", "S3_ENDPOINT"),
+		S3Region:             getEnvWithFallback("AWS_REGION", "S3_REGION", "auto"),
+		S3AccessKey:          firstEnv("AWS_ACCESS_KEY_ID", "S3_ACCESS_KEY"),
+		S3SecretKey:          firstEnv("AWS_SECRET_ACCESS_KEY", "S3_SECRET_KEY"),
 	}
+}
+
+func firstEnv(keys ...string) string {
+	for _, k := range keys {
+		if val := strings.TrimSpace(os.Getenv(k)); val != "" {
+			return val
+		}
+	}
+	return ""
+}
+
+func getEnvWithFallback(primary, secondary, fallback string) string {
+	if v := firstEnv(primary, secondary); v != "" {
+		return v
+	}
+	return fallback
 }
 
 func getEnv(key, fallback string) string {

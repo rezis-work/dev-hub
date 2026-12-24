@@ -5,6 +5,7 @@
 - **Go Core API (`apps/api`)**: Deployed on **Fly.io** (`https://sehub-api.fly.dev`, `apps/api/fly.toml`).
 - **Python LangGraph AI Service (`apps/ai-service`)**: Deployed on **Fly.io** (`http://sehub-ai.internal:8001`, `apps/ai-service/fly.toml`).
 - **Database & Cache**: Fly.io private machines `sehub-db` (`pgvector/pgvector:pg16`) and `sehub-redis` (`redis:7-alpine`).
+- **Object Storage**: Fly.io **Tigris** global S3-compatible bucket `sehub-media` (`https://fly.storage.tigris.dev`) for profile avatars & startup cover images.
 
 ---
 

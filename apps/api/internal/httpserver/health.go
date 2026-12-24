@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -70,6 +71,24 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	} else {
 		deps["ai_service"] = DependencyHealth{Status: "not_configured"}
 		overall = "degraded"
+	}
+
+	// 4. Media Storage check
+	if s.cfg.S3Enabled() {
+		provider := "s3"
+		if strings.Contains(s.cfg.S3Endpoint, "tigris") {
+			provider = "tigris"
+		}
+		deps["storage"] = DependencyHealth{
+			Status:   "ok",
+			Provider: provider,
+			Model:    s.cfg.S3Bucket,
+		}
+	} else if s.mediaStore != nil {
+		deps["storage"] = DependencyHealth{
+			Status:   "ok",
+			Provider: "postgres",
+		}
 	}
 
 	writeJSON(w, http.StatusOK, HealthResponse{
