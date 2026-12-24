@@ -3,8 +3,9 @@
 	import type { Snippet } from 'svelte';
 	import type { LayoutData } from './$types';
 	import CopilotDrawer from '$lib/components/CopilotDrawer.svelte';
+	import Footer from '$lib/components/Footer.svelte';
+	import Logo from '$lib/components/Logo.svelte';
 	import {
-		Code2,
 		FileText,
 		Flame,
 		LogOut,
@@ -41,18 +42,8 @@
 	<header class="no-print sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
 		<div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
 			<div class="flex items-center gap-6">
-				<a href="/" class="flex items-center gap-2 font-semibold tracking-tight text-zinc-100">
-					<span
-						class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
-					>
-						<Code2 class="h-4 w-4" />
-					</span>
-					<span>DevHub</span>
-					<span
-						class="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400"
-					>
-						MVP
-					</span>
+				<a href="/" class="inline-flex items-center">
+					<Logo size="md" showBadge={true} />
 				</a>
 
 				<nav class="hidden md:flex items-center gap-1">
@@ -142,9 +133,7 @@
 		{@render children()}
 	</main>
 
-	<footer class="no-print border-t border-zinc-900 py-6 text-center text-xs text-zinc-500">
-		DevHub &mdash; SvelteKit 5 &middot; Go Core API &middot; Python LangChain &amp; LangGraph
-	</footer>
+	<Footer onOpenCopilot={() => (copilotOpen = true)} />
 </div>
 
 <CopilotDrawer bind:open={copilotOpen} user={data.user} />

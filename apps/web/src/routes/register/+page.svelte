@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { ActionData } from './$types';
-	import { ArrowRight, Code2 } from '@lucide/svelte';
+	import Logo from '$lib/components/Logo.svelte';
+	import { ArrowRight } from '@lucide/svelte';
 
 	let { form }: { form: ActionData } = $props();
 	let submitting = $state(false);
@@ -13,12 +14,8 @@
 
 <div class="mx-auto flex max-w-md flex-col justify-center px-4 py-14 sm:px-6">
 	<div class="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-7 shadow-xl">
-		<div class="flex items-center gap-2.5">
-			<span
-				class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30"
-			>
-				<Code2 class="h-4 w-4" />
-			</span>
+		<div class="flex items-center gap-3">
+			<Logo size="md" showWordmark={false} />
 			<div>
 				<h1 class="text-lg font-semibold text-zinc-50">Create your engineer profile</h1>
 				<p class="text-xs text-zinc-400">Build an AI-assisted CV, ship projects, find co-founders.</p>
