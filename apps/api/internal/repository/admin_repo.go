@@ -141,7 +141,7 @@ func (s *PostgresAdminStore) ListUsers(
 			u.created_at
 		FROM users u
 		JOIN profiles p ON p.user_id = u.id
-		LEFT JOIN ai_user_quotas q ON q.user_id = u.id
+		LEFT JOIN user_ai_quotas q ON q.user_id = u.id
 		WHERE %s
 		ORDER BY %s
 		LIMIT %s OFFSET %s
@@ -203,7 +203,7 @@ func (s *PostgresAdminStore) ListUsers(
 			(SELECT COUNT(*) FROM cvs),
 			(SELECT COUNT(*) FROM matches),
 			(SELECT COUNT(*) FROM meetings),
-			COALESCE((SELECT SUM(tokens_used) FROM ai_user_quotas), 0)
+			COALESCE((SELECT SUM(tokens_used) FROM user_ai_quotas), 0)
 	`).Scan(
 		&stats.TotalUsers,
 		&stats.NewLast7Days,
