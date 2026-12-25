@@ -34,6 +34,7 @@ func main() {
 	var discoveryStore repository.DiscoveryStore
 	var copilotStore repository.CopilotStore
 	var mediaStore repository.MediaStore
+	var meetingStore repository.MeetingStore
 	if cfg.DatabaseURL != "" {
 		pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -46,6 +47,7 @@ func main() {
 			projectStore = repository.NewPostgresProjectStore(dbPool)
 			discoveryStore = repository.NewPostgresDiscoveryStore(dbPool)
 			copilotStore = repository.NewPostgresCopilotStore(dbPool)
+			meetingStore = repository.NewPostgresMeetingStore(dbPool)
 			pgMediaStore := repository.NewPostgresMediaStore(dbPool)
 			mediaStore = pgMediaStore
 
@@ -86,7 +88,7 @@ func main() {
 	}
 
 	aiClient := ai.NewClient(cfg.AIServiceURL, cfg.InternalAIToken)
-	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore, mediaStore)
+	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore, mediaStore, meetingStore)
 
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,

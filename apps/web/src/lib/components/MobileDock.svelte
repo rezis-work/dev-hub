@@ -84,6 +84,7 @@
 	let reducedMotion = $state(false);
 
 	const pathname = $derived(page.url.pathname);
+	const isCallRoom = $derived(pathname.startsWith('/calls/'));
 
 	// Close quick sheet automatically on route navigation
 	$effect(() => {
@@ -295,6 +296,7 @@
 </script>
 
 <!-- Subtle bottom gradient veil so scrolling content glides behind the floating dock -->
+{#if !isCallRoom}
 <div
 	aria-hidden="true"
 	class="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-gradient-to-t from-[#09090b] via-[#09090b]/70 to-transparent transition-opacity duration-200 md:hidden {keyboardOpen
@@ -583,6 +585,7 @@
 		{/each}
 	</div>
 </nav>
+{/if}
 
 <style>
 	.dock-tile {

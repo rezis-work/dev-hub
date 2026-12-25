@@ -28,6 +28,10 @@ type Config struct {
 	S3Region    string
 	S3AccessKey string
 	S3SecretKey string
+
+	// Stream Video (in-app founder calls & interviews)
+	StreamAPIKey    string
+	StreamAPISecret string
 }
 
 func (c Config) IsProd() bool {
@@ -40,6 +44,10 @@ func (c Config) GitHubOAuthEnabled() bool {
 
 func (c Config) S3Enabled() bool {
 	return c.S3Bucket != "" && c.S3AccessKey != "" && c.S3SecretKey != ""
+}
+
+func (c Config) StreamEnabled() bool {
+	return c.StreamAPIKey != "" && c.StreamAPISecret != ""
 }
 
 func Load() Config {
@@ -69,6 +77,8 @@ func Load() Config {
 		S3Region:             getEnvWithFallback("AWS_REGION", "S3_REGION", "auto"),
 		S3AccessKey:          firstEnv("AWS_ACCESS_KEY_ID", "S3_ACCESS_KEY"),
 		S3SecretKey:          firstEnv("AWS_SECRET_ACCESS_KEY", "S3_SECRET_KEY"),
+		StreamAPIKey:         firstEnv("STREAM_API_KEY", "GETSTREAM_API_KEY"),
+		StreamAPISecret:      firstEnv("STREAM_API_SECRET", "GETSTREAM_API_SECRET"),
 	}
 }
 

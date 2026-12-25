@@ -91,6 +91,14 @@ func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 5. Stream Video Calls check
+	if s.cfg.StreamEnabled() {
+		deps["video"] = DependencyHealth{
+			Status:   "ok",
+			Provider: "stream",
+		}
+	}
+
 	writeJSON(w, http.StatusOK, HealthResponse{
 		Status:       overall,
 		Service:      "devhub-api",

@@ -26,6 +26,7 @@
 		"vite": "^6.1.0"
 	},
 	"dependencies": {
+		"@stream-io/video-client": "^1.69.0",
 		"zod": "^3.24.1"
 	}
 }

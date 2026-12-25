@@ -27,6 +27,7 @@ type Server struct {
 	discoveryStore repository.DiscoveryStore
 	copilotStore   repository.CopilotStore
 	mediaStore     repository.MediaStore
+	meetingStore   repository.MeetingStore
 	broker         *messaging.Broker
 	router         chi.Router
 }
@@ -42,11 +43,17 @@ func New(
 	projectStore repository.ProjectStore,
 	discoveryStore repository.DiscoveryStore,
 	copilotStore repository.CopilotStore,
-	mediaStore ...repository.MediaStore,
+	extraStores ...any,
 ) *Server {
 	var ms repository.MediaStore
-	if len(mediaStore) > 0 {
-		ms = mediaStore[0]
+	var mts repository.MeetingStore
+	for _, st := range extraStores {
+		switch v := st.(type) {
+		case repository.MediaStore:
+			ms = v
+		case repository.MeetingStore:
+			mts = v
+		}
 	}
 	s := &Server{
 		cfg:            cfg,
@@ -60,6 +67,7 @@ func New(
 		discoveryStore: discoveryStore,
 		copilotStore:   copilotStore,
 		mediaStore:     ms,
+		meetingStore:   mts,
 		broker:         messaging.NewBroker(),
 	}
 	s.router = s.buildRouter()
@@ -158,6 +166,16 @@ func (s *Server) buildRouter() chi.Router {
 		// Media Uploads (Profile Avatars & Project/Startup Cover Images)
 		r.Get("/media/{id}", s.handleServeMedia)
 		r.With(s.requireAuth, s.rateLimitByIP("media_upload", 30, time.Minute)).Post("/uploads/image", s.handleUploadImage)
+
+		// Video Calls & Founder/Interview Scheduling (Stream Video)
+		r.Route("/calls", func(r chi.Router) {
+			r.Use(s.requireAuth)
+			r.Post("/token", s.handleCreateStreamToken)
+			r.Get("/meetings", s.handleListMeetings)
+			r.Post("/meetings", s.handleCreateMeeting)
+			r.Get("/meetings/{callID}", s.handleGetMeeting)
+			r.Patch("/meetings/{callID}", s.handleUpdateMeetingStatus)
+		})
 
 		// Phase 5: Helper AI ("Hub Copilot") & 50k Free-Plan Token Quota
 		r.Route("/ai", func(r chi.Router) {

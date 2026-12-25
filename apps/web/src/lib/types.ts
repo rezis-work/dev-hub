@@ -326,3 +326,82 @@ export interface CopilotMessage {
 	model?: string;
 	created_at: string;
 }
+
+// --- Video Calls & Founder/Interview Meetings (Stream Video) ---
+
+export type MeetingType = 'instant' | 'cofounder_sync' | 'interview' | 'architecture' | 'pitch';
+export type MeetingStatus = 'live' | 'scheduled' | 'ended' | 'cancelled';
+
+export interface Meeting {
+	id: string;
+	call_id: string;
+	conversation_id?: string;
+	host: Participant;
+	guest?: Participant | null;
+	title: string;
+	meeting_type: MeetingType;
+	agenda: string;
+	scheduled_for?: string | null;
+	duration_minutes: number;
+	status: MeetingStatus;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface StreamCredentials {
+	api_key: string;
+	token: string;
+	user: {
+		id: string;
+		name: string;
+		username: string;
+		image: string;
+	};
+}
+
+export interface CallInviteCardPayload {
+	call_id: string;
+	title: string;
+	meeting_type: MeetingType;
+	duration_minutes: number;
+	status: MeetingStatus;
+	scheduled_for?: string;
+	agenda?: string;
+}
+
+export const MEETING_TYPE_META: Record<MeetingType, { label: string; badgeClass: string }> = {
+	instant: {
+		label: 'Instant Call',
+		badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+	},
+	cofounder_sync: {
+		label: 'Co-Founder Sync',
+		badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+	},
+	interview: {
+		label: 'Technical Interview',
+		badgeClass: 'border-violet-500/40 bg-violet-500/15 text-violet-300'
+	},
+	architecture: {
+		label: 'Architecture Review',
+		badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-300'
+	},
+	pitch: {
+		label: 'Startup Pitch',
+		badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+	}
+};
+
+export function parseCallInviteMessage(body: string): CallInviteCardPayload | null {
+	const prefix = '::devhub_call::';
+	if (!body.startsWith(prefix)) return null;
+	try {
+		const parsed = JSON.parse(body.slice(prefix.length)) as CallInviteCardPayload;
+		if (parsed && typeof parsed.call_id === 'string' && parsed.call_id) {
+			return parsed;
+		}
+	} catch {
+		return null;
+	}
+	return null;
+}

@@ -3,9 +3,11 @@ import type { PageServerLoad } from './$types';
 import {
 	listConnections,
 	listConversations,
+	listMeetings,
 	listMessages,
 	SESSION_COOKIE_NAME
 } from '$lib/server/api';
+import type { Meeting, Message } from '$lib/types';
 
 export const load: PageServerLoad = async ({ locals, cookies, fetch, url }) => {
 	const token = cookies.get(SESSION_COOKIE_NAME);
@@ -13,9 +15,10 @@ export const load: PageServerLoad = async ({ locals, cookies, fetch, url }) => {
 		throw redirect(303, '/login');
 	}
 
-	const [connRes, convRes] = await Promise.all([
+	const [connRes, convRes, meetRes] = await Promise.all([
 		listConnections(fetch, token),
-		listConversations(fetch, token)
+		listConversations(fetch, token),
+		listMeetings(fetch, token)
 	]);
 
 	const conversations = convRes.ok && convRes.data?.conversations ? convRes.data.conversations : [];
@@ -25,11 +28,7 @@ export const load: PageServerLoad = async ({ locals, cookies, fetch, url }) => {
 			? requestedConvId
 			: conversations[0]?.id) || null;
 
-	let initialMessages = [] as Awaited<ReturnType<typeof listMessages>>['data'] extends
-		| { messages: infer M }
-		| undefined
-		? M
-		: never;
+	let initialMessages: Message[] = [];
 	if (activeConversationId) {
 		const mRes = await listMessages(fetch, token, activeConversationId);
 		if (mRes.ok && mRes.data?.messages) {
@@ -37,12 +36,17 @@ export const load: PageServerLoad = async ({ locals, cookies, fetch, url }) => {
 		}
 	}
 
+	const meetings: Meeting[] = meetRes.ok && meetRes.data?.meetings ? meetRes.data.meetings : [];
+	const streamEnabled = Boolean(meetRes.ok && meetRes.data?.stream_enabled);
+
 	return {
 		user: locals.user,
 		incoming: connRes.ok && connRes.data?.incoming ? connRes.data.incoming : [],
 		outgoing: connRes.ok && connRes.data?.outgoing ? connRes.data.outgoing : [],
 		conversations,
 		activeConversationId,
-		initialMessages
+		initialMessages,
+		meetings,
+		streamEnabled
 	};
 };

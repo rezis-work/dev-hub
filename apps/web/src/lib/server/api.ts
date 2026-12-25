@@ -12,6 +12,9 @@ import type {
 	CVContent,
 	CVTemplate,
 	EnhanceBulletResponse,
+	Meeting,
+	MeetingStatus,
+	MeetingType,
 	Message,
 	Profile,
 	Project,
@@ -19,6 +22,7 @@ import type {
 	ProjectStage,
 	PublicProfile,
 	StartupCard,
+	StreamCredentials,
 	TailorCVResponse
 } from '$lib/types';
 
@@ -688,5 +692,81 @@ export function deleteCopilotThread(
 		fetchFn,
 		`/api/v1/ai/threads/${encodeURIComponent(threadId)}`,
 		{ method: 'DELETE', sessionToken }
+	);
+}
+
+// --- Video Calls & Founder/Interview Meetings (Stream Video) ---
+
+export function createStreamToken(fetchFn: typeof fetch, sessionToken: string) {
+	return apiRequest<StreamCredentials>(fetchFn, '/api/v1/calls/token', {
+		method: 'POST',
+		sessionToken
+	});
+}
+
+export function listMeetings(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	conversationId?: string
+) {
+	const suffix = conversationId
+		? `?conversation_id=${encodeURIComponent(conversationId)}`
+		: '';
+	return apiRequest<{ meetings: Meeting[]; stream_enabled: boolean }>(
+		fetchFn,
+		`/api/v1/calls/meetings${suffix}`,
+		{ sessionToken }
+	);
+}
+
+export function createMeeting(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	payload: {
+		conversation_id?: string;
+		title?: string;
+		meeting_type?: MeetingType;
+		agenda?: string;
+		scheduled_for?: string;
+		duration_minutes?: number;
+	}
+) {
+	return apiRequest<{ meeting: Meeting; message?: Message | null }>(
+		fetchFn,
+		'/api/v1/calls/meetings',
+		{
+			method: 'POST',
+			sessionToken,
+			body: payload
+		}
+	);
+}
+
+export function getMeetingRoom(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	callId: string
+) {
+	return apiRequest<{ meeting: Meeting; stream: StreamCredentials }>(
+		fetchFn,
+		`/api/v1/calls/meetings/${encodeURIComponent(callId)}`,
+		{ sessionToken }
+	);
+}
+
+export function updateMeetingStatus(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	callId: string,
+	status: MeetingStatus
+) {
+	return apiRequest<{ meeting: Meeting }>(
+		fetchFn,
+		`/api/v1/calls/meetings/${encodeURIComponent(callId)}`,
+		{
+			method: 'PATCH',
+			sessionToken,
+			body: { status }
+		}
 	);
 }
