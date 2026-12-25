@@ -36,3 +36,6 @@ apps/ai-service/__pycache__/
 
 # Local data volumes
 infra/data/
+
+# Local AI skills bundle (installed via uipro init --ai antigravity)
+.agents/

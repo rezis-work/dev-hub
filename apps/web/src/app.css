@@ -1,24 +1,133 @@
 @import 'tailwindcss';
 
 @theme {
-	--font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-		sans-serif;
+	--font-sans: 'IBM Plex Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+		'Segoe UI', sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+	--surface-bg: #09090b;
+	--surface-card: rgba(24, 24, 27, 0.58);
+	--surface-elevated: rgba(24, 24, 27, 0.82);
+	--surface-border: rgba(255, 255, 255, 0.08);
+	--surface-border-hover: rgba(255, 255, 255, 0.16);
+	--accent-emerald: #10b981;
 }
 
 html {
 	background-color: #09090b;
 	overscroll-behavior-y: none;
 	-webkit-tap-highlight-color: transparent;
+	scroll-behavior: smooth;
 }
 
 body {
 	overscroll-behavior-y: none;
+	overflow-x: clip;
 }
 
 a,
-button {
+button,
+[role='button'],
+select,
+summary {
 	touch-action: manipulation;
+	cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+	cursor: not-allowed;
+}
+
+/* Visible, accessible keyboard focus ring across all interactive controls */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+	outline: 2px solid rgba(52, 211, 153, 0.8);
+	outline-offset: 2px;
+}
+
+/* Shared OLED Dark Design System Surfaces */
+.surface-card {
+	border-radius: 1rem;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	background: linear-gradient(180deg, rgba(24, 24, 27, 0.68) 0%, rgba(15, 15, 18, 0.72) 100%);
+	box-shadow:
+		0 14px 36px -18px rgba(0, 0, 0, 0.85),
+		inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.surface-card-interactive {
+	border-radius: 1rem;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	background: linear-gradient(180deg, rgba(24, 24, 27, 0.66) 0%, rgba(15, 15, 18, 0.72) 100%);
+	box-shadow:
+		0 14px 36px -18px rgba(0, 0, 0, 0.85),
+		inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	transition:
+		border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+		background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.surface-card-interactive:hover {
+	border-color: rgba(52, 211, 153, 0.28);
+	box-shadow:
+		0 18px 42px -18px rgba(0, 0, 0, 0.92),
+		0 0 0 1px rgba(16, 185, 129, 0.08),
+		inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Consistent high-contrast form fields (16px on mobile avoids iOS auto-zoom) */
+.field-input {
+	width: 100%;
+	border-radius: 0.75rem;
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	background-color: rgba(9, 9, 11, 0.9);
+	padding: 0.625rem 0.875rem;
+	font-size: 0.9375rem;
+	line-height: 1.4;
+	color: #f4f4f5;
+	transition:
+		border-color 160ms ease,
+		box-shadow 160ms ease,
+		background-color 160ms ease;
+}
+
+@media (min-width: 640px) {
+	.field-input {
+		font-size: 0.875rem;
+	}
+}
+
+.field-input::placeholder {
+	color: #71717a;
+}
+
+.field-input:hover:not(:disabled) {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+.field-input:focus {
+	border-color: rgba(16, 185, 129, 0.65);
+	box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+	outline: none;
+}
+
+.page-glow {
+	background-image:
+		radial-gradient(ellipse 65% 45% at 50% -10%, rgba(16, 185, 129, 0.12), transparent 70%),
+		radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+	background-size:
+		100% 100%,
+		24px 24px;
+}
+
+.bg-grid-subtle {
+	background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+	background-size: 24px 24px;
 }
 
 @keyframes route-progress {
@@ -37,9 +146,17 @@ button {
 	animation: route-progress 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-.bg-grid-subtle {
-	background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
-	background-size: 24px 24px;
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
 }
 
 @media print {

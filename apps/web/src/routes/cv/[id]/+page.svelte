@@ -12,6 +12,7 @@
 		ArrowLeft,
 		Check,
 		ExternalLink,
+		Eye,
 		Globe,
 		Lock,
 		Plus,
@@ -44,20 +45,17 @@
 		education: []
 	});
 
-	let activeTab = $state<'editor' | 'tailor'>('editor');
+	let activeTab = $state<'editor' | 'tailor' | 'preview'>('editor');
 	let saving = $state(false);
 	let savedToast = $state<string | null>(null);
 	let errorToast = $state<string | null>(null);
 
-	// Skill tag input
 	let newSkill = $state('');
 
-	// Inline LangGraph Bullet Enhancer state (keyed by `${expIdx}:${bulletIdx}`)
 	let enhancingKey = $state<string | null>(null);
 	let enhanceResultKey = $state<string | null>(null);
 	let enhanceResult = $state<EnhanceBulletResponse | null>(null);
 
-	// LangGraph JD Tailor state
 	let targetRole = $state('');
 	let jobDescription = $state('');
 	let tailoring = $state(false);
@@ -275,17 +273,15 @@
 	<title>{title || 'CV Studio'} — DevHub</title>
 </svelte:head>
 
-<div class="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+<div class="mx-auto max-w-[1440px] px-4 pb-10 pt-5 sm:px-6">
 	<!-- Studio Toolbar -->
-	<div
-		class="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 px-4 py-3"
-	>
-		<div class="flex flex-wrap items-center gap-3">
+	<div class="surface-card no-print mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+		<div class="flex flex-wrap items-center gap-2.5">
 			<a
 				href="/cv"
-				class="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+				class="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-white/[0.08] bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-zinc-100"
 			>
-				<ArrowLeft class="h-3.5 w-3.5" />
+				<ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />
 				CVs
 			</a>
 
@@ -293,13 +289,13 @@
 				type="text"
 				bind:value={title}
 				aria-label="CV Title"
-				class="w-56 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm font-semibold text-zinc-100 outline-none focus:border-emerald-500/60"
+				class="w-48 rounded-xl border border-white/[0.08] bg-zinc-950 px-3 py-1.5 text-sm font-semibold text-zinc-100 outline-none focus:border-emerald-500/60 sm:w-56"
 			/>
 
 			<select
 				bind:value={template}
 				aria-label="CV Template"
-				class="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/60"
+				class="rounded-xl border border-white/[0.08] bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:border-emerald-500/60"
 			>
 				<option value="classic">Classic ATS</option>
 				<option value="modern">Modern Engineer</option>
@@ -308,15 +304,16 @@
 			<button
 				type="button"
 				onclick={() => (isPublic = !isPublic)}
-				class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition {isPublic
-					? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-					: 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200'}"
+				aria-pressed={isPublic}
+				class="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition {isPublic
+					? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
+					: 'border-white/[0.08] bg-zinc-950 text-zinc-400 hover:text-zinc-200'}"
 			>
 				{#if isPublic}
-					<Globe class="h-3.5 w-3.5" />
+					<Globe class="h-3.5 w-3.5" aria-hidden="true" />
 					Public
 				{:else}
-					<Lock class="h-3.5 w-3.5" />
+					<Lock class="h-3.5 w-3.5" aria-hidden="true" />
 					Private
 				{/if}
 			</button>
@@ -325,18 +322,18 @@
 				<a
 					href={`/cv/s/${shareSlug}`}
 					target="_blank"
-					class="inline-flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300"
+					class="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
 				>
 					Share link
-					<ExternalLink class="h-3 w-3" />
+					<ExternalLink class="h-3 w-3" aria-hidden="true" />
 				</a>
 			{/if}
 		</div>
 
 		<div class="flex items-center gap-2">
 			{#if savedToast}
-				<span class="inline-flex items-center gap-1 text-xs text-emerald-400">
-					<Check class="h-3.5 w-3.5" />
+				<span role="status" aria-live="polite" class="inline-flex items-center gap-1 font-mono text-xs text-emerald-400">
+					<Check class="h-3.5 w-3.5" aria-hidden="true" />
 					{savedToast}
 				</span>
 			{/if}
@@ -344,49 +341,86 @@
 				type="button"
 				onclick={() => saveCV()}
 				disabled={saving}
-				class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+				class="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
 			>
-				<Save class="h-3.5 w-3.5" />
+				<Save class="h-3.5 w-3.5" aria-hidden="true" />
 				{saving ? 'Saving...' : 'Save'}
 			</button>
 			<button
 				type="button"
 				onclick={() => window.print()}
-				class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:bg-zinc-700"
+				class="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:bg-zinc-700"
 			>
-				<Printer class="h-3.5 w-3.5" />
-				Export PDF
+				<Printer class="h-3.5 w-3.5" aria-hidden="true" />
+				<span class="hidden sm:inline">Export PDF</span>
 			</button>
 			<button
 				type="button"
 				onclick={removeCV}
-				class="rounded-lg border border-zinc-800 p-1.5 text-zinc-500 transition hover:border-rose-500/40 hover:text-rose-300"
-				title="Delete CV"
+				aria-label="Delete CV"
+				class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] text-zinc-500 transition hover:border-rose-500/40 hover:text-rose-300"
 			>
-				<Trash2 class="h-4 w-4" />
+				<Trash2 class="h-4 w-4" aria-hidden="true" />
 			</button>
 		</div>
 	</div>
 
 	{#if errorToast}
 		<div
-			class="no-print mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
+			role="alert"
+			aria-live="assertive"
+			class="no-print mb-4 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200"
 		>
 			{errorToast}
 		</div>
 	{/if}
 
+	<!-- Mobile 3-Tab Switcher (Editor / AI Tailor / Live Preview) -->
+	<div class="no-print mb-4 flex gap-1.5 rounded-xl border border-white/[0.08] bg-zinc-900/70 p-1 lg:hidden">
+		<button
+			type="button"
+			onclick={() => (activeTab = 'editor')}
+			class="flex-1 rounded-lg px-2.5 py-2 text-xs font-semibold transition {activeTab === 'editor'
+				? 'bg-zinc-800 text-zinc-100'
+				: 'text-zinc-400'}"
+		>
+			Editor
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'tailor')}
+			class="inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold transition {activeTab ===
+			'tailor'
+				? 'bg-emerald-500/20 text-emerald-300'
+				: 'text-zinc-400'}"
+		>
+			<Target class="h-3.5 w-3.5" aria-hidden="true" />
+			AI Tailor
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'preview')}
+			class="inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold transition {activeTab ===
+			'preview'
+				? 'bg-zinc-800 text-zinc-100'
+				: 'text-zinc-400'}"
+		>
+			<Eye class="h-3.5 w-3.5" aria-hidden="true" />
+			Preview
+		</button>
+	</div>
+
 	<!-- Split-Screen Workspace -->
 	<div class="grid gap-6 lg:grid-cols-12">
 		<!-- Left Pane: Editor & AI Tailor -->
-		<div class="no-print space-y-5 lg:col-span-6">
-			<div class="flex gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-1">
+		<div class="no-print space-y-5 lg:col-span-6 {activeTab === 'preview' ? 'hidden lg:block' : 'block'}">
+			<!-- Desktop Mode Switcher -->
+			<div class="hidden gap-1.5 rounded-xl border border-white/[0.08] bg-zinc-900/60 p-1 lg:flex">
 				<button
 					type="button"
 					onclick={() => (activeTab = 'editor')}
-					class="flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition {activeTab ===
-					'editor'
-						? 'bg-zinc-800 text-zinc-100'
+					class="flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition {activeTab !== 'tailor'
+						? 'bg-zinc-800 text-zinc-100 shadow-sm'
 						: 'text-zinc-400 hover:text-zinc-200'}"
 				>
 					Structured Editor
@@ -399,72 +433,43 @@
 						? 'bg-emerald-500/20 text-emerald-300'
 						: 'text-zinc-400 hover:text-zinc-200'}"
 				>
-					<Target class="h-3.5 w-3.5" />
+					<Target class="h-3.5 w-3.5" aria-hidden="true" />
 					Tailor to Job Description (AI)
 				</button>
 			</div>
 
-			{#if activeTab === 'editor'}
+			{#if activeTab !== 'tailor'}
 				<!-- Basics -->
-				<section class="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
-					<h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+				<section class="surface-card space-y-3 p-5">
+					<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
 						Header &amp; Summary
 					</h2>
 					<div class="grid gap-3 sm:grid-cols-2">
-						<input
-							type="text"
-							bind:value={content.full_name}
-							placeholder="Full name"
-							class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500/60"
-						/>
-						<input
-							type="text"
-							bind:value={content.title}
-							placeholder="Title (e.g. Senior Backend Engineer)"
-							class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500/60"
-						/>
-						<input
-							type="email"
-							bind:value={content.email}
-							placeholder="Email"
-							class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-						/>
-						<input
-							type="text"
-							bind:value={content.location}
-							placeholder="Location / Remote"
-							class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-						/>
-						<input
-							type="url"
-							bind:value={content.github}
-							placeholder="GitHub URL"
-							class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-						/>
-						<input
-							type="url"
-							bind:value={content.website}
-							placeholder="Portfolio / Website URL"
-							class="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-						/>
+						<input type="text" bind:value={content.full_name} placeholder="Full name" class="field-input" />
+						<input type="text" bind:value={content.title} placeholder="Title (e.g. Senior Backend Engineer)" class="field-input" />
+						<input type="email" bind:value={content.email} placeholder="Email" class="field-input text-xs" />
+						<input type="text" bind:value={content.location} placeholder="Location / Remote" class="field-input text-xs" />
+						<input type="url" bind:value={content.github} placeholder="GitHub URL" class="field-input text-xs" />
+						<input type="url" bind:value={content.website} placeholder="Portfolio / Website URL" class="field-input text-xs" />
 					</div>
 					<textarea
 						rows="3"
 						bind:value={content.summary}
 						placeholder="Concise 2-3 sentence engineering summary highlighting systems scale, domain expertise, and impact..."
-						class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
+						class="field-input text-xs"
 					></textarea>
 				</section>
 
 				<!-- Skills -->
-				<section class="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
-					<h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+				<section class="surface-card space-y-3 p-5">
+					<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
 						Technical Skills
 					</h2>
 					<div class="flex gap-2">
 						<input
 							type="text"
 							bind:value={newSkill}
+							aria-label="Add technical skill"
 							onkeydown={(e) => {
 								if (e.key === 'Enter' || e.key === ',') {
 									e.preventDefault();
@@ -472,12 +477,12 @@
 								}
 							}}
 							placeholder="Add skill (Go, SvelteKit, PostgreSQL...) + Enter"
-							class="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
+							class="field-input flex-1 text-xs"
 						/>
 						<button
 							type="button"
 							onclick={addSkill}
-							class="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700"
+							class="rounded-xl border border-white/10 bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
 						>
 							Add
 						</button>
@@ -486,15 +491,16 @@
 						<div class="flex flex-wrap gap-1.5">
 							{#each content.skills as skill}
 								<span
-									class="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-0.5 font-mono text-[11px] text-zinc-200"
+									class="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zinc-950 px-2.5 py-0.5 font-mono text-[11px] text-zinc-200"
 								>
 									{skill}
 									<button
 										type="button"
+										aria-label={`Remove ${skill}`}
 										onclick={() => removeSkill(skill)}
 										class="text-zinc-500 hover:text-rose-300"
 									>
-										<X class="h-3 w-3" />
+										<X class="h-3 w-3" aria-hidden="true" />
 									</button>
 								</span>
 							{/each}
@@ -503,61 +509,41 @@
 				</section>
 
 				<!-- Experience with Inline LangGraph Bullet Enhancer -->
-				<section class="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
+				<section class="surface-card space-y-4 p-5">
 					<div class="flex items-center justify-between">
-						<h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+						<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
 							Experience &amp; AI Bullet Enhancer
 						</h2>
 						<button
 							type="button"
 							onclick={addExperience}
-							class="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+							class="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
 						>
-							<Plus class="h-3.5 w-3.5" />
+							<Plus class="h-3.5 w-3.5" aria-hidden="true" />
 							Add Role
 						</button>
 					</div>
 
 					{#each content.experience as exp, expIdx}
-						<div class="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+						<div class="space-y-3 rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4">
 							<div class="flex items-center justify-between gap-2">
 								<span class="font-mono text-[11px] text-zinc-500">Role #{expIdx + 1}</span>
 								<button
 									type="button"
 									onclick={() => removeExperience(expIdx)}
-									class="text-xs text-zinc-500 hover:text-rose-300"
+									class="text-xs text-zinc-500 transition hover:text-rose-300"
 								>
 									Remove
 								</button>
 							</div>
 							<div class="grid gap-2.5 sm:grid-cols-2">
-								<input
-									type="text"
-									bind:value={exp.role}
-									placeholder="Role (e.g. Staff Engineer)"
-									class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-								/>
-								<input
-									type="text"
-									bind:value={exp.company}
-									placeholder="Company"
-									class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-								/>
-								<input
-									type="text"
-									bind:value={exp.start_date}
-									placeholder="Start (e.g. 2022-03)"
-									class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-								/>
-								<input
-									type="text"
-									bind:value={exp.end_date}
-									placeholder="End (e.g. Present)"
-									class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
-								/>
+								<input type="text" bind:value={exp.role} placeholder="Role (e.g. Staff Engineer)" class="field-input py-2 text-xs" />
+								<input type="text" bind:value={exp.company} placeholder="Company" class="field-input py-2 text-xs" />
+								<input type="text" bind:value={exp.start_date} placeholder="Start (e.g. 2022-03)" class="field-input py-2 text-xs" />
+								<input type="text" bind:value={exp.end_date} placeholder="End (e.g. Present)" class="field-input py-2 text-xs" />
 							</div>
 
-							<div class="space-y-2 pt-1">
+							<div class="space-y-2.5 pt-1">
 								{#each exp.highlights as _, bulletIdx}
 									<div class="space-y-2">
 										<div class="flex items-start gap-2">
@@ -565,23 +551,22 @@
 												rows="2"
 												bind:value={exp.highlights[bulletIdx]}
 												placeholder="Quantified achievement bullet..."
-												class="flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-emerald-500/60"
+												class="field-input flex-1 py-2 text-xs"
 											></textarea>
-											<div class="flex flex-col gap-1">
+											<div class="flex flex-col gap-1.5">
 												<button
 													type="button"
 													disabled={enhancingKey === `${expIdx}:${bulletIdx}`}
 													onclick={() => runEnhanceBullet(expIdx, bulletIdx)}
-													class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
-													title="Enhance this bullet with LangGraph"
+													class="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
 												>
-													<Sparkles class="h-3 w-3" />
+													<Sparkles class="h-3 w-3" aria-hidden="true" />
 													{enhancingKey === `${expIdx}:${bulletIdx}` ? '...' : 'Enhance'}
 												</button>
 												<button
 													type="button"
 													onclick={() => removeBullet(expIdx, bulletIdx)}
-													class="rounded-lg border border-zinc-800 px-2 py-1 text-[11px] text-zinc-500 hover:text-rose-300"
+													class="rounded-xl border border-white/[0.08] px-2 py-1 text-[11px] text-zinc-500 transition hover:text-rose-300"
 												>
 													Remove
 												</button>
@@ -589,23 +574,22 @@
 										</div>
 
 										{#if enhanceResultKey === `${expIdx}:${bulletIdx}` && enhanceResult}
-											<div
-												class="rounded-xl border border-emerald-500/30 bg-emerald-950/25 p-3 space-y-2"
-											>
+											<div class="space-y-2 rounded-xl border border-emerald-500/35 bg-emerald-950/25 p-3.5">
 												<div class="flex items-start justify-between gap-2">
-													<p class="text-[11px] text-emerald-200">
+													<p class="text-[11px] leading-relaxed text-emerald-200">
 														<span class="font-semibold">AI Coach:</span>
 														{enhanceResult.critique}
 													</p>
 													<button
 														type="button"
+														aria-label="Dismiss AI suggestions"
 														onclick={() => {
 															enhanceResultKey = null;
 															enhanceResult = null;
 														}}
 														class="text-zinc-400 hover:text-zinc-200"
 													>
-														<X class="h-3.5 w-3.5" />
+														<X class="h-3.5 w-3.5" aria-hidden="true" />
 													</button>
 												</div>
 												<div class="space-y-1.5">
@@ -613,16 +597,16 @@
 														<button
 															type="button"
 															onclick={() => applyBulletVariant(expIdx, bulletIdx, v.text)}
-															class="w-full rounded-lg border border-zinc-800 bg-zinc-950/90 p-2.5 text-left transition hover:border-emerald-500/60"
+															class="w-full rounded-xl border border-white/[0.08] bg-zinc-950/90 p-3 text-left transition hover:border-emerald-500/55"
 														>
 															<div class="flex items-center justify-between">
-																<span class="font-mono text-[10px] font-semibold text-emerald-400">
+																<span class="font-mono text-[10px] font-semibold uppercase text-emerald-400">
 																	{v.style}
 																</span>
 																<span class="text-[10px] text-zinc-500">Click to apply</span>
 															</div>
-															<p class="mt-1 text-xs text-zinc-100">{v.text}</p>
-															<p class="mt-0.5 text-[11px] text-zinc-500">{v.rationale}</p>
+															<p class="mt-1 text-xs leading-relaxed text-zinc-100">{v.text}</p>
+															<p class="mt-0.5 text-[11px] text-zinc-400">{v.rationale}</p>
 														</button>
 													{/each}
 												</div>
@@ -634,9 +618,9 @@
 								<button
 									type="button"
 									onclick={() => addBullet(expIdx)}
-									class="inline-flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300"
+									class="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
 								>
-									<Plus class="h-3.5 w-3.5" />
+									<Plus class="h-3.5 w-3.5" aria-hidden="true" />
 									Add bullet
 								</button>
 							</div>
@@ -645,43 +629,35 @@
 				</section>
 
 				<!-- Projects -->
-				<section class="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
+				<section class="surface-card space-y-3 p-5">
 					<div class="flex items-center justify-between">
-						<h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Projects</h2>
+						<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+							Projects
+						</h2>
 						<button
 							type="button"
 							onclick={addProject}
-							class="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+							class="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
 						>
-							<Plus class="h-3.5 w-3.5" />
+							<Plus class="h-3.5 w-3.5" aria-hidden="true" />
 							Add Project
 						</button>
 					</div>
 					{#each content.projects as proj, idx}
-						<div class="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5">
+						<div class="space-y-2.5 rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4">
 							<div class="flex justify-between">
 								<span class="font-mono text-[11px] text-zinc-500">Project #{idx + 1}</span>
 								<button
 									type="button"
 									onclick={() => removeProject(idx)}
-									class="text-xs text-zinc-500 hover:text-rose-300"
+									class="text-xs text-zinc-500 transition hover:text-rose-300"
 								>
 									Remove
 								</button>
 							</div>
 							<div class="grid gap-2 sm:grid-cols-2">
-								<input
-									type="text"
-									bind:value={proj.name}
-									placeholder="Project name"
-									class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none"
-								/>
-								<input
-									type="url"
-									bind:value={proj.url}
-									placeholder="Repo or Demo URL"
-									class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none"
-								/>
+								<input type="text" bind:value={proj.name} placeholder="Project name" class="field-input py-2 text-xs" />
+								<input type="url" bind:value={proj.url} placeholder="Repo or Demo URL" class="field-input py-2 text-xs" />
 							</div>
 							<input
 								type="text"
@@ -693,58 +669,46 @@
 										.filter(Boolean);
 								}}
 								placeholder="Tech stack (comma-separated: Go, SvelteKit, Postgres)"
-								class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-zinc-100 outline-none"
+								class="field-input py-2 font-mono text-xs"
 							/>
 							<textarea
 								rows="2"
 								bind:value={proj.description}
 								placeholder="What you built and why it matters..."
-								class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none"
+								class="field-input py-2 text-xs"
 							></textarea>
 						</div>
 					{/each}
 				</section>
 
 				<!-- Education -->
-				<section class="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
+				<section class="surface-card space-y-3 p-5">
 					<div class="flex items-center justify-between">
-						<h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Education</h2>
+						<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+							Education
+						</h2>
 						<button
 							type="button"
 							onclick={addEducation}
-							class="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+							class="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
 						>
-							<Plus class="h-3.5 w-3.5" />
+							<Plus class="h-3.5 w-3.5" aria-hidden="true" />
 							Add Education
 						</button>
 					</div>
 					{#each content.education as edu, idx}
-						<div class="grid gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 sm:grid-cols-3">
-							<input
-								type="text"
-								bind:value={edu.school}
-								placeholder="School / University"
-								class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none"
-							/>
-							<input
-								type="text"
-								bind:value={edu.degree}
-								placeholder="Degree"
-								class="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none"
-							/>
+						<div class="grid gap-2 rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4 sm:grid-cols-3">
+							<input type="text" bind:value={edu.school} placeholder="School / University" class="field-input py-2 text-xs" />
+							<input type="text" bind:value={edu.degree} placeholder="Degree" class="field-input py-2 text-xs" />
 							<div class="flex gap-1.5">
-								<input
-									type="text"
-									bind:value={edu.period}
-									placeholder="2018 – 2022"
-									class="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 outline-none"
-								/>
+								<input type="text" bind:value={edu.period} placeholder="2018 – 2022" class="field-input w-full py-2 text-xs" />
 								<button
 									type="button"
+									aria-label="Remove education"
 									onclick={() => removeEducation(idx)}
-									class="rounded-lg border border-zinc-800 px-2 text-zinc-500 hover:text-rose-300"
+									class="rounded-xl border border-white/[0.08] px-2.5 text-zinc-500 transition hover:text-rose-300"
 								>
-									<X class="h-3.5 w-3.5" />
+									<X class="h-3.5 w-3.5" aria-hidden="true" />
 								</button>
 							</div>
 						</div>
@@ -752,70 +716,84 @@
 				</section>
 			{:else}
 				<!-- LangGraph JD Tailoring Panel -->
-				<section class="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5">
+				<section class="surface-card space-y-4 p-5 sm:p-6">
 					<div>
 						<h2 class="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-							<Target class="h-4 w-4 text-emerald-400" />
+							<Target class="h-4 w-4 text-emerald-400" aria-hidden="true" />
 							<span>LangGraph Job Description Tailor</span>
 						</h2>
-						<p class="mt-1 text-xs text-zinc-400">
-							Paste a target role and job description. LangGraph extracts key engineering signals, scores your current CV, and proposes tailored edits.
+						<p class="mt-1 text-xs leading-relaxed text-zinc-400">
+							Paste a target role and job description. LangGraph scores your CV against engineering signals and proposes one-click tailored upgrades.
 						</p>
 					</div>
 
 					<input
 						type="text"
 						bind:value={targetRole}
+						aria-label="Target role"
 						placeholder="Target role (e.g. Founding Full-Stack & AI Engineer)"
-						class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500/60"
+						class="field-input"
 					/>
 					<textarea
 						rows="7"
 						bind:value={jobDescription}
+						aria-label="Job description"
 						placeholder="Paste the job description here..."
-						class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500/60"
+						class="field-input text-xs"
 					></textarea>
 
 					<button
 						type="button"
 						disabled={tailoring}
 						onclick={runTailor}
-						class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+						class="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
 					>
-						<Sparkles class="h-4 w-4" />
+						<Sparkles class="h-4 w-4" aria-hidden="true" />
 						<span>{tailoring ? 'Analyzing with LangGraph...' : 'Analyze & Tailor CV'}</span>
 					</button>
 
 					{#if tailorResult}
-						<div class="space-y-4 border-t border-zinc-800 pt-4">
-							<div class="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-								<div>
-									<p class="text-xs font-medium text-zinc-400">Estimated Match Score</p>
-									<p class="mt-0.5 font-mono text-[11px] text-zinc-500">
-										provider: {tailorResult.provider}
-									</p>
+						<div class="space-y-4 border-t border-white/[0.07] pt-5">
+							<div class="rounded-xl border border-white/[0.08] bg-zinc-950 p-4">
+								<div class="flex items-center justify-between">
+									<div>
+										<p class="text-xs font-medium text-zinc-300">Estimated ATS &amp; Role Match</p>
+										<p class="mt-0.5 font-mono text-[10px] text-zinc-500">
+											provider: {tailorResult.provider}
+										</p>
+									</div>
+									<span class="font-mono text-3xl font-bold text-emerald-400">
+										{tailorResult.match_score}%
+									</span>
 								</div>
-								<span class="font-mono text-3xl font-bold text-emerald-400">
-									{tailorResult.match_score}%
-								</span>
+								<div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+									<div
+										class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+										style={`width: ${Math.min(100, Math.max(4, tailorResult.match_score))}%`}
+									></div>
+								</div>
 							</div>
 
 							<div class="grid gap-3 sm:grid-cols-2">
-								<div class="rounded-xl border border-zinc-800 bg-zinc-950 p-3.5">
-									<p class="text-[11px] font-semibold uppercase text-emerald-400">Matched Skills</p>
+								<div class="rounded-xl border border-white/[0.08] bg-zinc-950 p-4">
+									<p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+										Matched Skills
+									</p>
 									<div class="mt-2 flex flex-wrap gap-1.5">
 										{#each tailorResult.matched_skills as s}
-											<span class="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
+											<span class="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
 												{s}
 											</span>
 										{/each}
 									</div>
 								</div>
-								<div class="rounded-xl border border-zinc-800 bg-zinc-950 p-3.5">
-									<p class="text-[11px] font-semibold uppercase text-amber-300">Gap / Missing Skills</p>
+								<div class="rounded-xl border border-white/[0.08] bg-zinc-950 p-4">
+									<p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+										Missing / Gap Skills
+									</p>
 									<div class="mt-2 flex flex-wrap gap-1.5">
 										{#each tailorResult.missing_skills as s}
-											<span class="rounded bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-200">
+											<span class="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-200">
 												{s}
 											</span>
 										{/each}
@@ -823,13 +801,13 @@
 								</div>
 							</div>
 
-							<div class="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-								<div class="flex items-center justify-between">
+							<div class="rounded-xl border border-white/[0.08] bg-zinc-950 p-4">
+								<div class="flex items-center justify-between gap-2">
 									<p class="text-xs font-semibold text-zinc-200">Tailored Summary</p>
 									<button
 										type="button"
 										onclick={applyTailoredSummary}
-										class="rounded-md bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30"
+										class="rounded-lg bg-emerald-500/20 px-3 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
 									>
 										Apply to CV
 									</button>
@@ -840,22 +818,22 @@
 							</div>
 
 							{#if tailorResult.bullet_suggestions.length > 0}
-								<div class="space-y-2">
+								<div class="space-y-2.5">
 									<p class="text-xs font-semibold text-zinc-200">Suggested Bullet Upgrades</p>
 									{#each tailorResult.bullet_suggestions as s}
-										<div class="rounded-xl border border-zinc-800 bg-zinc-950 p-3.5 space-y-2">
-											<div class="flex items-center justify-between">
+										<div class="space-y-2 rounded-xl border border-white/[0.08] bg-zinc-950 p-4">
+											<div class="flex items-center justify-between gap-2">
 												<span class="font-mono text-[11px] text-zinc-400">{s.company}</span>
 												<button
 													type="button"
 													onclick={() => applySuggestedBullet(s.original, s.suggested)}
-													class="rounded-md bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30"
+													class="rounded-lg bg-emerald-500/20 px-3 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
 												>
 													Apply
 												</button>
 											</div>
 											<p class="text-[11px] text-zinc-500 line-through">{s.original}</p>
-											<p class="text-xs text-emerald-200">{s.suggested}</p>
+											<p class="text-xs leading-relaxed text-emerald-200">{s.suggested}</p>
 											<p class="text-[11px] text-zinc-400">{s.reason}</p>
 										</div>
 									{/each}
@@ -876,7 +854,7 @@
 		</div>
 
 		<!-- Right Pane: Live A4 Preview -->
-		<div class="lg:col-span-6">
+		<div class="lg:col-span-6 {activeTab === 'preview' ? 'block' : 'hidden lg:block'}">
 			<div class="lg:sticky lg:top-20">
 				<CVPreview {content} {template} />
 			</div>
