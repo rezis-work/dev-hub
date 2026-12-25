@@ -45,3 +45,40 @@ def test_copilot_eval_suite_runs():
     assert body["eval_model"] == "gpt-4o-mini"
     assert body["total"] == 3
     assert body["passed"] >= 2
+
+
+def test_cv_audit_flags_missing_skills_as_gap_and_rewrites_unquantified_bullet():
+    from app.graphs.copilot_agent import _build_cv_audit_section
+
+    cards: list[dict] = []
+    audit = _build_cv_audit_section(
+        {
+            "profile": {"skills": []},
+            "latest_cv": {
+                "id": "cv-123",
+                "title": "Software Engineer CV",
+                "is_public": False,
+                "content": {
+                    "summary": "",
+                    "skills": [],
+                    "experience": [
+                        {
+                            "role": "Backend Engineer",
+                            "company": "Acme Corp",
+                            "highlights": ["Built internal APIs for team workflows"],
+                        }
+                    ],
+                    "projects": [],
+                    "education": [],
+                },
+            },
+            "projects": [],
+        },
+        cards,
+    )
+
+    assert "Readiness Score:" in audit
+    assert "### High-Impact Fixes" in audit
+    assert "0 skills listed" in audit
+    assert "Built internal APIs for team workflows" in audit
+    assert len(cards) == 1 and cards[0]["href"] == "/cv/cv-123"
