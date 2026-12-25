@@ -15,6 +15,7 @@
 		Plus,
 		Rocket,
 		Settings,
+		Shield,
 		Sparkles,
 		User,
 		UserPlus,
@@ -25,6 +26,7 @@
 
 	interface DockUser {
 		username: string;
+		is_admin?: boolean;
 		profile: {
 			display_name: string;
 			avatar_url?: string | null;
@@ -122,6 +124,7 @@
 		if (item.kind === 'account') {
 			return (
 				sheetOpen ||
+				pathname.startsWith('/admin') ||
 				pathname.startsWith('/messages') ||
 				pathname.startsWith('/settings') ||
 				pathname.startsWith('/@') ||
@@ -368,6 +371,22 @@
 				</a>
 
 				<div class="grid gap-1.5">
+					{#if user.is_admin}
+						<a
+							href="/admin/users"
+							onclick={() => (sheetOpen = false)}
+							class="flex items-center justify-between rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-sm font-medium text-amber-200 transition hover:bg-amber-500/15 active:bg-amber-500/20"
+						>
+							<span class="flex items-center gap-3">
+								<span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+									<Shield class="h-4 w-4" aria-hidden="true" />
+								</span>
+								Admin Console · Users
+							</span>
+							<ChevronRight class="h-4 w-4 text-amber-400/70" aria-hidden="true" />
+						</a>
+					{/if}
+
 					<a
 						href="/builders"
 						onclick={() => (sheetOpen = false)}

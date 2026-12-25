@@ -82,9 +82,26 @@ func (m *memoryAuthStore) CreateUserWithProfile(_ context.Context, email, userna
 		ID:        u.ID,
 		Email:     u.Email,
 		Username:  u.Username,
+		IsAdmin:   u.IsAdmin,
 		CreatedAt: u.CreatedAt,
 		Profile:   *p,
 	}, nil
+}
+
+func (m *memoryAuthStore) EnsureAdminUser(ctx context.Context, email, username, displayName, passwordHash string) error {
+	email = strings.ToLower(email)
+	if u, ok := m.usersByEmail[email]; ok {
+		u.IsAdmin = true
+		hashCopy := passwordHash
+		u.PasswordHash = &hashCopy
+		return nil
+	}
+	created, err := m.CreateUserWithProfile(ctx, email, username, displayName, passwordHash, domain.RoleDomainEngineering, nil)
+	if err != nil {
+		return err
+	}
+	m.usersByID[created.ID].IsAdmin = true
+	return nil
 }
 
 func (m *memoryAuthStore) GetUserCredentialsByEmail(_ context.Context, email string) (*domain.User, error) {
@@ -104,6 +121,7 @@ func (m *memoryAuthStore) GetAuthenticatedUserByID(_ context.Context, userID str
 		ID:        u.ID,
 		Email:     u.Email,
 		Username:  u.Username,
+		IsAdmin:   u.IsAdmin,
 		CreatedAt: u.CreatedAt,
 		Profile:   *m.profiles[userID],
 	}, nil

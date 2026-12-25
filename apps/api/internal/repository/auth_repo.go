@@ -35,6 +35,7 @@ type UpdateProfileInput struct {
 
 type AuthStore interface {
 	CreateUserWithProfile(ctx context.Context, email, username, displayName, passwordHash string, roleDomain domain.RoleDomain, initialSkills []string) (*domain.AuthenticatedUser, error)
+	EnsureAdminUser(ctx context.Context, email, username, displayName, passwordHash string) error
 	GetUserCredentialsByEmail(ctx context.Context, email string) (*domain.User, error)
 	GetAuthenticatedUserByID(ctx context.Context, userID string) (*domain.AuthenticatedUser, error)
 	CreateSession(ctx context.Context, userID, tokenHash, userAgent, ipAddress string, expiresAt time.Time) error
@@ -63,9 +64,9 @@ func (s *PostgresAuthStore) CreateUserWithProfile(ctx context.Context, email, us
 	err = tx.QueryRow(ctx, `
 		INSERT INTO users (email, username, password_hash)
 		VALUES ($1, $2, $3)
-		RETURNING id::text, email, username, created_at
+		RETURNING id::text, email, username, is_admin, created_at
 	`, strings.ToLower(email), strings.ToLower(username), passwordHash).Scan(
-		&u.ID, &u.Email, &u.Username, &u.CreatedAt,
+		&u.ID, &u.Email, &u.Username, &u.IsAdmin, &u.CreatedAt,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -114,14 +115,69 @@ func (s *PostgresAuthStore) CreateUserWithProfile(ctx context.Context, email, us
 	return &u, nil
 }
 
+func (s *PostgresAuthStore) EnsureAdminUser(ctx context.Context, email, username, displayName, passwordHash string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	username = strings.ToLower(strings.TrimSpace(username))
+	if email == "" || passwordHash == "" {
+		return nil
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin ensure admin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// If email already exists, promote to admin and sync password hash from env
+	var existingID string
+	err = tx.QueryRow(ctx, `
+		UPDATE users
+		SET is_admin = TRUE, password_hash = $2, updated_at = NOW()
+		WHERE email = $1
+		RETURNING id::text
+	`, email, passwordHash).Scan(&existingID)
+	if err == nil {
+		return tx.Commit(ctx)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("promote existing admin: %w", err)
+	}
+
+	// Ensure username doesn't collide
+	candidate := username
+	var taken bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE username = $1)`, candidate).Scan(&taken); err == nil && taken {
+		candidate = username + "_admin"
+	}
+
+	var newID string
+	err = tx.QueryRow(ctx, `
+		INSERT INTO users (email, username, password_hash, is_admin)
+		VALUES ($1, $2, $3, TRUE)
+		RETURNING id::text
+	`, email, candidate, passwordHash).Scan(&newID)
+	if err != nil {
+		return fmt.Errorf("insert admin user: %w", err)
+	}
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO profiles (user_id, display_name, headline, role_domain, availability)
+		VALUES ($1::uuid, $2, 'DevHub Admin & Founder', 'engineering', 'hiring')
+	`, newID, displayName)
+	if err != nil {
+		return fmt.Errorf("insert admin profile: %w", err)
+	}
+	return tx.Commit(ctx)
+}
+
 func (s *PostgresAuthStore) GetUserCredentialsByEmail(ctx context.Context, email string) (*domain.User, error) {
 	var u domain.User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id::text, email, username, password_hash, created_at, updated_at
+		SELECT id::text, email, username, password_hash, is_admin, created_at, updated_at
 		FROM users
 		WHERE email = $1
 	`, strings.ToLower(email)).Scan(
-		&u.ID, &u.Email, &u.Username, &u.PasswordHash, &u.CreatedAt, &u.UpdatedAt,
+		&u.ID, &u.Email, &u.Username, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -135,14 +191,14 @@ func (s *PostgresAuthStore) GetUserCredentialsByEmail(ctx context.Context, email
 func (s *PostgresAuthStore) GetAuthenticatedUserByID(ctx context.Context, userID string) (*domain.AuthenticatedUser, error) {
 	var u domain.AuthenticatedUser
 	err := s.pool.QueryRow(ctx, `
-		SELECT u.id::text, u.email, u.username, u.created_at,
+		SELECT u.id::text, u.email, u.username, u.is_admin, u.created_at,
 		       p.user_id::text, p.display_name, p.headline, p.bio, p.location, p.avatar_url,
 		       p.github_url, p.linkedin_url, p.website_url, p.role_domain, p.availability, p.years_experience, p.skills, p.updated_at
 		FROM users u
 		JOIN profiles p ON p.user_id = u.id
 		WHERE u.id = $1::uuid
 	`, userID).Scan(
-		&u.ID, &u.Email, &u.Username, &u.CreatedAt,
+		&u.ID, &u.Email, &u.Username, &u.IsAdmin, &u.CreatedAt,
 		&u.Profile.UserID, &u.Profile.DisplayName, &u.Profile.Headline, &u.Profile.Bio,
 		&u.Profile.Location, &u.Profile.AvatarURL, &u.Profile.GitHubURL, &u.Profile.LinkedInURL,
 		&u.Profile.WebsiteURL, &u.Profile.RoleDomain, &u.Profile.Availability, &u.Profile.YearsExperience,
@@ -174,7 +230,7 @@ func (s *PostgresAuthStore) CreateSession(ctx context.Context, userID, tokenHash
 func (s *PostgresAuthStore) GetUserBySessionTokenHash(ctx context.Context, tokenHash string) (*domain.AuthenticatedUser, error) {
 	var u domain.AuthenticatedUser
 	err := s.pool.QueryRow(ctx, `
-		SELECT u.id::text, u.email, u.username, u.created_at,
+		SELECT u.id::text, u.email, u.username, u.is_admin, u.created_at,
 		       p.user_id::text, p.display_name, p.headline, p.bio, p.location, p.avatar_url,
 		       p.github_url, p.linkedin_url, p.website_url, p.role_domain, p.availability, p.years_experience, p.skills, p.updated_at
 		FROM sessions s
@@ -182,7 +238,7 @@ func (s *PostgresAuthStore) GetUserBySessionTokenHash(ctx context.Context, token
 		JOIN profiles p ON p.user_id = u.id
 		WHERE s.token_hash = $1 AND s.expires_at > now()
 	`, tokenHash).Scan(
-		&u.ID, &u.Email, &u.Username, &u.CreatedAt,
+		&u.ID, &u.Email, &u.Username, &u.IsAdmin, &u.CreatedAt,
 		&u.Profile.UserID, &u.Profile.DisplayName, &u.Profile.Headline, &u.Profile.Bio,
 		&u.Profile.Location, &u.Profile.AvatarURL, &u.Profile.GitHubURL, &u.Profile.LinkedInURL,
 		&u.Profile.WebsiteURL, &u.Profile.RoleDomain, &u.Profile.Availability, &u.Profile.YearsExperience,

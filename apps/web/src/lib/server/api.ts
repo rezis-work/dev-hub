@@ -1,6 +1,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import type {
+	AdminUsersPage,
 	AIQuota,
 	AuthenticatedUser,
 	BuilderCard,
@@ -853,4 +854,64 @@ export function resetPassedSwipes(fetchFn: typeof fetch, sessionToken: string) {
 		method: 'DELETE',
 		sessionToken
 	});
+}
+
+// --- Admin Console API Helpers ---
+
+export interface AdminUsersQueryParams {
+	q?: string;
+	domain?: string;
+	availability?: string;
+	role?: string;
+	sort?: string;
+	page?: number;
+	limit?: number;
+}
+
+export function fetchAdminUsers(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	params: AdminUsersQueryParams = {}
+) {
+	const qs = new URLSearchParams();
+	if (params.q) qs.set('q', params.q);
+	if (params.domain) qs.set('domain', params.domain);
+	if (params.availability) qs.set('availability', params.availability);
+	if (params.role) qs.set('role', params.role);
+	if (params.sort) qs.set('sort', params.sort);
+	if (params.page && params.page > 0) qs.set('page', String(params.page));
+	if (params.limit && params.limit > 0) qs.set('limit', String(params.limit));
+	const suffix = qs.toString() ? `?${qs.toString()}` : '';
+	return apiRequest<AdminUsersPage>(fetchFn, `/api/v1/admin/users${suffix}`, {
+		sessionToken,
+		timeoutMs: 8000
+	});
+}
+
+export function setAdminUserRole(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	userId: string,
+	isAdmin: boolean
+) {
+	return apiRequest<{ ok: boolean; is_admin: boolean }>(
+		fetchFn,
+		`/api/v1/admin/users/${encodeURIComponent(userId)}/role`,
+		{
+			method: 'PATCH',
+			sessionToken,
+			body: { is_admin: isAdmin }
+		}
+	);
+}
+
+export function deleteAdminUser(fetchFn: typeof fetch, sessionToken: string, userId: string) {
+	return apiRequest<{ ok: boolean }>(
+		fetchFn,
+		`/api/v1/admin/users/${encodeURIComponent(userId)}`,
+		{
+			method: 'DELETE',
+			sessionToken
+		}
+	);
 }

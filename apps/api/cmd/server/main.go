@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/devhub/software-engineer-hub/apps/api/internal/ai"
+	"github.com/devhub/software-engineer-hub/apps/api/internal/auth"
 	"github.com/devhub/software-engineer-hub/apps/api/internal/config"
 	"github.com/devhub/software-engineer-hub/apps/api/internal/database"
 	"github.com/devhub/software-engineer-hub/apps/api/internal/httpserver"
@@ -36,6 +37,7 @@ func main() {
 	var mediaStore repository.MediaStore
 	var meetingStore repository.MeetingStore
 	var matchStore repository.MatchStore
+	var adminStore repository.AdminStore
 	if cfg.DatabaseURL != "" {
 		pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -50,6 +52,7 @@ func main() {
 			copilotStore = repository.NewPostgresCopilotStore(dbPool)
 			meetingStore = repository.NewPostgresMeetingStore(dbPool)
 			matchStore = repository.NewPostgresMatchStore(dbPool)
+			adminStore = repository.NewPostgresAdminStore(dbPool)
 			pgMediaStore := repository.NewPostgresMediaStore(dbPool)
 			mediaStore = pgMediaStore
 
@@ -72,6 +75,14 @@ func main() {
 			migrateCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			if err := database.Migrate(migrateCtx, dbPool, logger); err != nil {
 				logger.Warn("postgres_migration_deferred", "error", err)
+			} else if cfg.AdminEmail != "" && cfg.AdminPassword != "" {
+				if hash, hashErr := auth.HashPassword(cfg.AdminPassword); hashErr != nil {
+					logger.Warn("admin_password_hash_failed", "error", hashErr)
+				} else if err := authStore.EnsureAdminUser(migrateCtx, cfg.AdminEmail, "rezi", "Rezi", hash); err != nil {
+					logger.Warn("admin_seed_failed", "error", err)
+				} else {
+					logger.Info("admin_user_ensured", "email", cfg.AdminEmail)
+				}
 			}
 			cancel()
 		}
@@ -90,7 +101,7 @@ func main() {
 	}
 
 	aiClient := ai.NewClient(cfg.AIServiceURL, cfg.InternalAIToken)
-	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore, mediaStore, meetingStore, matchStore)
+	srv := httpserver.New(cfg, logger, dbPool, rdb, aiClient, authStore, cvStore, projectStore, discoveryStore, copilotStore, mediaStore, meetingStore, matchStore, adminStore)
 
 	httpServer := &http.Server{
 		Addr:              ":" + cfg.Port,

@@ -8,15 +8,23 @@ const loginSchema = z.object({
 	password: z.string().min(1, 'Password is required')
 });
 
-export const load: PageServerLoad = async ({ locals }) => {
+function safeNextPath(raw: string | null): string | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+	return trimmed;
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user) {
-		throw redirect(303, `/@${locals.user.username}`);
+		const next = safeNextPath(url.searchParams.get('next'));
+		throw redirect(303, next ?? `/@${locals.user.username}`);
 	}
 	return {};
 };
 
 export const actions: Actions = {
-	default: async ({ request, fetch, cookies }) => {
+	default: async ({ request, fetch, cookies, url }) => {
 		const formData = await request.formData();
 		const values = {
 			email: String(formData.get('email') ?? ''),
@@ -40,6 +48,13 @@ export const actions: Actions = {
 		}
 
 		applySessionCookies(cookies, res.setCookieHeaders);
+		const next = safeNextPath(url.searchParams.get('next'));
+		if (next) {
+			throw redirect(303, next);
+		}
+		if (res.data?.user?.is_admin) {
+			throw redirect(303, '/admin/users');
+		}
 		const username = res.data?.user?.username;
 		throw redirect(303, username ? `/@${username}` : '/');
 	}

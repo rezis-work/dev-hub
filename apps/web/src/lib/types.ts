@@ -46,6 +46,7 @@ export interface AuthenticatedUser {
 	id: string;
 	email: string;
 	username: string;
+	is_admin?: boolean;
 	created_at: string;
 	profile: Profile;
 }
@@ -486,4 +487,49 @@ export interface MatchRecord {
 export interface SwipeResult {
 	matched: boolean;
 	match?: MatchRecord | null;
+}
+
+// --- Admin Console Types ---
+
+export interface AdminUserRow {
+	id: string;
+	email: string;
+	username: string;
+	display_name: string;
+	avatar_url: string;
+	headline: string;
+	location: string;
+	role_domain: RoleDomain;
+	availability: AvailabilityStatus;
+	years_experience: number;
+	skills: string[];
+	is_admin: boolean;
+	projects_count: number;
+	cvs_count: number;
+	matches_count: number;
+	ai_tokens_used: number;
+	ai_token_limit: number;
+	created_at: string;
+}
+
+export interface AdminPlatformStats {
+	total_users: number;
+	new_last_7d: number;
+	engineers_count: number;
+	marketers_count: number;
+	admins_count: number;
+	total_projects: number;
+	total_cvs: number;
+	total_matches: number;
+	total_meetings: number;
+	total_ai_tokens_used: number;
+}
+
+export interface AdminUsersPage {
+	users: AdminUserRow[];
+	stats: AdminPlatformStats;
+	page: number;
+	limit: number;
+	total_count: number;
+	total_pages: number;
 }

@@ -29,6 +29,7 @@ type Server struct {
 	mediaStore     repository.MediaStore
 	meetingStore   repository.MeetingStore
 	matchStore     repository.MatchStore
+	adminStore     repository.AdminStore
 	broker         *messaging.Broker
 	router         chi.Router
 }
@@ -49,6 +50,7 @@ func New(
 	var ms repository.MediaStore
 	var mts repository.MeetingStore
 	var matchSt repository.MatchStore
+	var adminSt repository.AdminStore
 	for _, st := range extraStores {
 		switch v := st.(type) {
 		case repository.MediaStore:
@@ -57,6 +59,8 @@ func New(
 			mts = v
 		case repository.MatchStore:
 			matchSt = v
+		case repository.AdminStore:
+			adminSt = v
 		}
 	}
 	s := &Server{
@@ -73,6 +77,7 @@ func New(
 		mediaStore:     ms,
 		meetingStore:   mts,
 		matchStore:     matchSt,
+		adminStore:     adminSt,
 		broker:         messaging.NewBroker(),
 	}
 	s.router = s.buildRouter()
@@ -191,6 +196,14 @@ func (s *Server) buildRouter() chi.Router {
 			r.Post("/incoming/{id}/respond", s.handleRespondIncomingSwipe)
 			r.Get("/matches", s.handleListMatches)
 			r.Delete("/swipes/passes", s.handleResetPassedSwipes)
+		})
+
+		// Admin Console (RBAC protected)
+		r.Route("/admin", func(r chi.Router) {
+			r.Use(s.requireAuth, s.requireAdmin)
+			r.Get("/users", s.handleAdminListUsers)
+			r.Patch("/users/{id}/role", s.handleAdminSetUserRole)
+			r.Delete("/users/{id}", s.handleAdminDeleteUser)
 		})
 
 		// Phase 5: Helper AI ("Hub Copilot") & 50k Free-Plan Token Quota

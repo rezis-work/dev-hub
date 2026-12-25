@@ -32,6 +32,10 @@ type Config struct {
 	// Stream Video (in-app founder calls & interviews)
 	StreamAPIKey    string
 	StreamAPISecret string
+
+	// Seeded Admin Account (configured via env / Fly secrets)
+	AdminEmail    string
+	AdminPassword string
 }
 
 func (c Config) IsProd() bool {
@@ -79,6 +83,8 @@ func Load() Config {
 		S3SecretKey:          firstEnv("AWS_SECRET_ACCESS_KEY", "S3_SECRET_KEY"),
 		StreamAPIKey:         firstEnv("STREAM_API_KEY", "GETSTREAM_API_KEY"),
 		StreamAPISecret:      firstEnv("STREAM_API_SECRET", "GETSTREAM_API_SECRET"),
+		AdminEmail:           strings.ToLower(strings.TrimSpace(getEnv("ADMIN_EMAIL", ""))),
+		AdminPassword:        getEnv("ADMIN_PASSWORD", ""),
 	}
 }
 

@@ -19,6 +19,7 @@
 		Plus,
 		Rocket,
 		Settings,
+		Shield,
 		Sparkles,
 		User,
 		Users
@@ -127,6 +128,20 @@
 				</button>
 
 				{#if data.user}
+					{#if data.user.is_admin}
+						<a
+							href="/admin/users"
+							class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition {pathname.startsWith(
+								'/admin'
+							)
+								? 'border-amber-400/50 bg-amber-500/18 text-amber-200'
+								: 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:border-amber-400/50 hover:bg-amber-500/18'}"
+							title="Admin Users Console"
+						>
+							<Shield class="h-3.5 w-3.5" aria-hidden="true" />
+							<span>Admin</span>
+						</a>
+					{/if}
 					<a
 						href="/projects/new"
 						class="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
