@@ -14,7 +14,9 @@ const registerSchema = z.object({
 			'3–30 chars, lowercase letters, numbers, hyphens, or underscores'
 		),
 	displayName: z.string().trim().min(2, 'Display name must be at least 2 characters').max(80),
-	password: z.string().min(8, 'Password must be at least 8 characters').max(128)
+	password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+	roleDomain: z.enum(['engineering', 'marketing']).default('engineering'),
+	skillsCsv: z.string().optional().default('')
 });
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -31,7 +33,9 @@ export const actions: Actions = {
 			email: String(formData.get('email') ?? ''),
 			username: String(formData.get('username') ?? ''),
 			displayName: String(formData.get('displayName') ?? ''),
-			password: String(formData.get('password') ?? '')
+			password: String(formData.get('password') ?? ''),
+			roleDomain: String(formData.get('roleDomain') ?? 'engineering'),
+			skillsCsv: String(formData.get('skillsCsv') ?? '')
 		};
 
 		const parsed = registerSchema.safeParse(values);
@@ -43,16 +47,24 @@ export const actions: Actions = {
 				values: {
 					email: values.email,
 					username: values.username,
-					displayName: values.displayName
+					displayName: values.displayName,
+					roleDomain: values.roleDomain
 				}
 			});
 		}
+
+		const skills = parsed.data.skillsCsv
+			.split(',')
+			.map((s) => s.trim())
+			.filter(Boolean);
 
 		const res = await registerAccount(fetch, {
 			email: parsed.data.email,
 			username: parsed.data.username,
 			display_name: parsed.data.displayName,
-			password: parsed.data.password
+			password: parsed.data.password,
+			role_domain: parsed.data.roleDomain,
+			skills
 		});
 
 		if (!res.ok) {
@@ -62,12 +74,13 @@ export const actions: Actions = {
 				values: {
 					email: values.email,
 					username: values.username,
-					displayName: values.displayName
+					displayName: values.displayName,
+					roleDomain: values.roleDomain
 				}
 			});
 		}
 
 		applySessionCookies(cookies, res.setCookieHeaders);
-		throw redirect(303, '/settings/profile');
+		throw redirect(303, parsed.data.roleDomain === 'marketing' ? '/match' : '/settings/profile');
 	}
 };

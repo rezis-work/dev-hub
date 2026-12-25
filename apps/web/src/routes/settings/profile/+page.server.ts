@@ -25,6 +25,7 @@ const profileSchema = z.object({
 	githubUrl: optionalUrl,
 	linkedinUrl: optionalUrl,
 	websiteUrl: optionalUrl,
+	roleDomain: z.enum(['engineering', 'marketing']).default('engineering'),
 	availability: z.enum([
 		'looking_for_cofounder',
 		'open_to_side_projects',
@@ -62,6 +63,7 @@ export const actions: Actions = {
 			githubUrl: String(fd.get('githubUrl') ?? ''),
 			linkedinUrl: String(fd.get('linkedinUrl') ?? ''),
 			websiteUrl: String(fd.get('websiteUrl') ?? ''),
+			roleDomain: String(fd.get('roleDomain') ?? 'engineering'),
 			availability: String(fd.get('availability') ?? 'open_to_side_projects'),
 			yearsExperience: fd.get('yearsExperience') ?? 0,
 			skillsCsv: String(fd.get('skillsCsv') ?? '')
@@ -88,6 +90,7 @@ export const actions: Actions = {
 			github_url: parsed.data.githubUrl,
 			linkedin_url: parsed.data.linkedinUrl,
 			website_url: parsed.data.websiteUrl,
+			role_domain: parsed.data.roleDomain,
 			availability: parsed.data.availability,
 			years_experience: parsed.data.yearsExperience,
 			skills

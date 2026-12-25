@@ -12,6 +12,8 @@ import type {
 	CVContent,
 	CVTemplate,
 	EnhanceBulletResponse,
+	IncomingSwipe,
+	MatchRecord,
 	Meeting,
 	MeetingStatus,
 	MeetingType,
@@ -21,8 +23,13 @@ import type {
 	ProjectComment,
 	ProjectStage,
 	PublicProfile,
+	RoleDomain,
 	StartupCard,
 	StreamCredentials,
+	SwipeDeckCard,
+	SwipeDirection,
+	SwipeResult,
+	SwipeTargetType,
 	TailorCVResponse
 } from '$lib/types';
 
@@ -208,7 +215,14 @@ export async function fetchCurrentUser(
 
 export function registerAccount(
 	fetchFn: typeof fetch,
-	payload: { email: string; username: string; display_name: string; password: string }
+	payload: {
+		email: string;
+		username: string;
+		display_name: string;
+		password: string;
+		role_domain?: RoleDomain;
+		skills?: string[];
+	}
 ) {
 	return apiRequest<{ user: AuthenticatedUser }>(fetchFn, '/api/v1/auth/register', {
 		method: 'POST',
@@ -252,6 +266,7 @@ export function updateProfile(
 		github_url: string;
 		linkedin_url: string;
 		website_url: string;
+		role_domain?: RoleDomain;
 		availability: string;
 		years_experience: number;
 		skills: string[];
@@ -520,10 +535,11 @@ export function deleteProjectComment(
 
 export function fetchBuilders(
 	fetchFn: typeof fetch,
-	params: { q?: string; availability?: string; skill?: string } = {}
+	params: { q?: string; domain?: string; availability?: string; skill?: string } = {}
 ) {
 	const qs = new URLSearchParams();
 	if (params.q) qs.set('q', params.q);
+	if (params.domain) qs.set('domain', params.domain);
 	if (params.availability) qs.set('availability', params.availability);
 	if (params.skill) qs.set('skill', params.skill);
 	const suffix = qs.toString() ? `?${qs.toString()}` : '';
@@ -769,4 +785,72 @@ export function updateMeetingStatus(
 			body: { status }
 		}
 	);
+}
+
+// --- Tinder-Style Swipe Matching API Helpers ---
+
+export function fetchSwipeDeck(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	mode = 'auto'
+) {
+	const suffix = mode ? `?mode=${encodeURIComponent(mode)}` : '';
+	return apiRequest<{ cards: SwipeDeckCard[]; mode: string; viewer_domain: RoleDomain }>(
+		fetchFn,
+		`/api/v1/match/deck${suffix}`,
+		{ sessionToken }
+	);
+}
+
+export function recordSwipe(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	payload: {
+		target_type: SwipeTargetType;
+		target_id: string;
+		direction: SwipeDirection;
+		note?: string;
+	}
+) {
+	return apiRequest<SwipeResult>(fetchFn, '/api/v1/match/swipe', {
+		method: 'POST',
+		sessionToken,
+		body: payload
+	});
+}
+
+export function listIncomingSwipes(fetchFn: typeof fetch, sessionToken: string) {
+	return apiRequest<{ incoming: IncomingSwipe[] }>(fetchFn, '/api/v1/match/incoming', {
+		sessionToken
+	});
+}
+
+export function respondIncomingSwipe(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	swipeId: string,
+	action: 'accept' | 'pass'
+) {
+	return apiRequest<SwipeResult>(
+		fetchFn,
+		`/api/v1/match/incoming/${encodeURIComponent(swipeId)}/respond`,
+		{
+			method: 'POST',
+			sessionToken,
+			body: { action }
+		}
+	);
+}
+
+export function listMatches(fetchFn: typeof fetch, sessionToken: string) {
+	return apiRequest<{ matches: MatchRecord[] }>(fetchFn, '/api/v1/match/matches', {
+		sessionToken
+	});
+}
+
+export function resetPassedSwipes(fetchFn: typeof fetch, sessionToken: string) {
+	return apiRequest<{ ok: boolean }>(fetchFn, '/api/v1/match/swipes/passes', {
+		method: 'DELETE',
+		sessionToken
+	});
 }

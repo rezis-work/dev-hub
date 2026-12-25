@@ -2,8 +2,8 @@
 	import { enhance } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
 	import ImageUploader from '$lib/components/ImageUploader.svelte';
-	import { AVAILABILITY_META, type AvailabilityStatus } from '$lib/types';
-	import { CheckCircle2, ExternalLink, Link2, Plus, Save, User, Wrench, X } from '@lucide/svelte';
+	import { AVAILABILITY_META, ROLE_DOMAIN_META, type AvailabilityStatus, type RoleDomain } from '$lib/types';
+	import { CheckCircle2, Code2, ExternalLink, Link2, Megaphone, Plus, Save, User, Wrench, X } from '@lucide/svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -13,15 +13,19 @@
 	let bio = $state('');
 	let skills = $state<string[]>([]);
 	let skillInput = $state('');
+	let roleDomain = $state<RoleDomain>('engineering');
 	let selectedAvailability = $state<AvailabilityStatus>('open_to_side_projects');
 
-	const suggestedSkills = ['TypeScript', 'Go', 'SvelteKit', 'Python', 'PostgreSQL', 'LangGraph', 'Rust', 'Docker'];
+	const engSuggestedSkills = ['TypeScript', 'Go', 'SvelteKit', 'Python', 'PostgreSQL', 'LangGraph', 'Rust', 'Docker'];
+	const mktSuggestedSkills = ['GTM & Launch', 'Product Marketing', 'DevRel', 'SEO', 'Paid Acquisition', 'Content Strategy', 'Community', 'Lifecycle CRM'];
+	const suggestedSkills = $derived(roleDomain === 'marketing' ? mktSuggestedSkills : engSuggestedSkills);
 
 	$effect(() => {
 		avatarUrl = data.user.profile.avatar_url ?? '';
 		headline = data.user.profile.headline ?? '';
 		bio = data.user.profile.bio ?? '';
 		skills = [...(data.user.profile.skills ?? [])];
+		roleDomain = data.user.profile.role_domain ?? 'engineering';
 		selectedAvailability = data.user.profile.availability;
 	});
 
@@ -233,7 +237,42 @@
 			<section class="surface-card space-y-5 p-5 sm:p-7">
 				<div class="flex items-center gap-2 border-b border-white/[0.06] pb-3">
 					<Wrench class="h-4 w-4 text-emerald-400" aria-hidden="true" />
-					<h2 class="text-sm font-semibold text-zinc-100">Availability &amp; Tech Stack</h2>
+					<h2 class="text-sm font-semibold text-zinc-100">Domain, Availability &amp; Skills</h2>
+				</div>
+
+				<div>
+					<span class="block text-xs font-medium text-zinc-200">Primary domain</span>
+					<input type="hidden" name="roleDomain" value={roleDomain} />
+					<div class="mt-2 grid gap-2.5 sm:grid-cols-2">
+						<button
+							type="button"
+							onclick={() => (roleDomain = 'engineering')}
+							class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition {roleDomain ===
+							'engineering'
+								? 'border-emerald-500/55 bg-emerald-500/10 ring-1 ring-emerald-500/20'
+								: 'border-white/[0.08] bg-zinc-950/70 hover:border-white/15'}"
+						>
+							<Code2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+							<div>
+								<p class="text-xs font-semibold text-zinc-100">{ROLE_DOMAIN_META.engineering.label}</p>
+								<p class="mt-0.5 text-[11px] text-zinc-400">{ROLE_DOMAIN_META.engineering.description}</p>
+							</div>
+						</button>
+						<button
+							type="button"
+							onclick={() => (roleDomain = 'marketing')}
+							class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition {roleDomain ===
+							'marketing'
+								? 'border-fuchsia-500/55 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/20'
+								: 'border-white/[0.08] bg-zinc-950/70 hover:border-white/15'}"
+						>
+							<Megaphone class="mt-0.5 h-4 w-4 shrink-0 text-fuchsia-400" aria-hidden="true" />
+							<div>
+								<p class="text-xs font-semibold text-zinc-100">{ROLE_DOMAIN_META.marketing.label}</p>
+								<p class="mt-0.5 text-[11px] text-zinc-400">{ROLE_DOMAIN_META.marketing.description}</p>
+							</div>
+						</button>
+					</div>
 				</div>
 
 				<div>

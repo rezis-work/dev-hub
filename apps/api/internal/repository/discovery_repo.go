@@ -76,6 +76,9 @@ func (s *PostgresDiscoveryStore) ListBuilders(ctx context.Context, filter domain
 	}
 
 	where := []string{"1=1"}
+	if rd := strings.TrimSpace(filter.RoleDomain); rd != "" && domain.IsValidRoleDomain(rd) {
+		where = append(where, fmt.Sprintf("p.role_domain = %s", nextArg(rd)))
+	}
 	if av := strings.TrimSpace(filter.Availability); av != "" && domain.IsValidAvailability(av) {
 		where = append(where, fmt.Sprintf("p.availability = %s", nextArg(av)))
 	}
@@ -107,7 +110,7 @@ func (s *PostgresDiscoveryStore) ListBuilders(ctx context.Context, filter domain
 
 	query := fmt.Sprintf(`
 		SELECT u.id::text, u.username, p.display_name, p.headline, p.bio, p.location,
-		       p.avatar_url, p.github_url, p.availability, p.years_experience, p.skills,
+		       p.avatar_url, p.github_url, p.role_domain, p.availability, p.years_experience, p.skills,
 		       (SELECT COUNT(*) FROM projects pr WHERE pr.user_id = u.id) AS projects_count,
 		       COALESCE((SELECT c.share_slug FROM cvs c WHERE c.user_id = u.id AND c.is_public = true ORDER BY c.updated_at DESC LIMIT 1), '') AS public_cv_slug,
 		       %s AS semantic_score,
@@ -131,7 +134,7 @@ func (s *PostgresDiscoveryStore) ListBuilders(ctx context.Context, filter domain
 		var rawScore float64
 		if err := rows.Scan(
 			&b.UserID, &b.Username, &b.DisplayName, &b.Headline, &b.Bio, &b.Location,
-			&b.AvatarURL, &b.GitHubURL, &b.Availability, &b.YearsExperience, &b.Skills,
+			&b.AvatarURL, &b.GitHubURL, &b.RoleDomain, &b.Availability, &b.YearsExperience, &b.Skills,
 			&b.ProjectsCount, &b.PublicCVSlug, &rawScore, &b.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan builder: %w", err)

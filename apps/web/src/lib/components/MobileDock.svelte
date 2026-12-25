@@ -8,6 +8,7 @@
 		Download,
 		FileText,
 		Flame,
+		HeartHandshake,
 		LogIn,
 		LogOut,
 		MessageSquare,
@@ -52,7 +53,7 @@
 	const dockItems = $derived<DockItem[]>([
 		{ id: 'feed', label: 'Feed', href: '/', icon: Flame, kind: 'nav', group: 'left' },
 		{ id: 'startups', label: 'Startups', href: '/startups', icon: Rocket, kind: 'nav', group: 'left' },
-		{ id: 'builders', label: 'Builders', href: '/builders', icon: Users, kind: 'nav', group: 'left' },
+		{ id: 'match', label: 'Match', href: '/match', icon: HeartHandshake, kind: 'nav', group: 'left' },
 		{ id: 'cv', label: 'CV Studio', href: '/cv', icon: FileText, kind: 'nav', group: 'left' },
 		{
 			id: 'ship',
@@ -367,6 +368,20 @@
 				</a>
 
 				<div class="grid gap-1.5">
+					<a
+						href="/builders"
+						onclick={() => (sheetOpen = false)}
+						class="flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-white/[0.06] active:bg-white/[0.08]"
+					>
+						<span class="flex items-center gap-3">
+							<span class="flex h-8 w-8 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300">
+								<Users class="h-4 w-4" />
+							</span>
+							Builders &amp; Marketers Directory
+						</span>
+						<ChevronRight class="h-4 w-4 text-zinc-500" />
+					</a>
+
 					<a
 						href="/messages"
 						onclick={() => (sheetOpen = false)}

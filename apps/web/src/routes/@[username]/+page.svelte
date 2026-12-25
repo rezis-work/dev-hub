@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import IntroModal from '$lib/components/IntroModal.svelte';
-	import { AVAILABILITY_META, PROJECT_STAGE_META, type ProjectStage } from '$lib/types';
+	import { AVAILABILITY_META, PROJECT_STAGE_META, ROLE_DOMAIN_META, type ProjectStage } from '$lib/types';
 	import {
 		ArrowBigUp,
 		ArrowUpRight,
@@ -14,6 +14,7 @@
 		FileText,
 		Globe,
 		MapPin,
+		Megaphone,
 		MessageSquare,
 		Rocket,
 		Settings,
@@ -28,6 +29,9 @@
 	const profile = $derived(data.developer.profile);
 	const availability = $derived(
 		AVAILABILITY_META[profile.availability] ?? AVAILABILITY_META.open_to_side_projects
+	);
+	const domainMeta = $derived(
+		profile.role_domain === 'marketing' ? ROLE_DOMAIN_META.marketing : ROLE_DOMAIN_META.engineering
 	);
 	const initials = $derived(
 		profile.display_name
@@ -190,7 +194,17 @@
 				</div>
 
 				<!-- Meta & Stats Strip -->
-				<div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400">
+				<div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-zinc-400">
+					<span
+						class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium {domainMeta.badgeClass}"
+					>
+						{#if profile.role_domain === 'marketing'}
+							<Megaphone class="h-3 w-3" aria-hidden="true" />
+						{:else}
+							<Code2 class="h-3 w-3" aria-hidden="true" />
+						{/if}
+						{domainMeta.shortLabel}
+					</span>
 					<span
 						class="inline-flex items-center rounded-full border px-2.5 py-0.5 font-medium {availability.badgeClass}"
 					>

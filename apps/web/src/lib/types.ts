@@ -1,3 +1,23 @@
+export type RoleDomain = 'engineering' | 'marketing';
+
+export const ROLE_DOMAIN_META: Record<
+	RoleDomain,
+	{ label: string; shortLabel: string; badgeClass: string; description: string }
+> = {
+	engineering: {
+		label: 'Software Engineer / Founder',
+		shortLabel: 'Engineering',
+		badgeClass: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300',
+		description: 'Build products, publish startups, craft AI CVs, and request marketing partners'
+	},
+	marketing: {
+		label: 'Marketing & Growth Specialist',
+		shortLabel: 'Marketing & Growth',
+		badgeClass: 'border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300',
+		description: 'GTM, DevRel, SEO, Paid Growth & launches — swipe to apply to startups or match with founders'
+	}
+};
+
 export type AvailabilityStatus =
 	| 'looking_for_cofounder'
 	| 'open_to_side_projects'
@@ -15,6 +35,7 @@ export interface Profile {
 	github_url: string;
 	linkedin_url: string;
 	website_url: string;
+	role_domain?: RoleDomain;
 	availability: AvailabilityStatus;
 	years_experience: number;
 	skills: string[];
@@ -227,6 +248,7 @@ export interface BuilderCard {
 	location: string;
 	avatar_url: string;
 	github_url: string;
+	role_domain?: RoleDomain;
 	availability: AvailabilityStatus;
 	years_experience: number;
 	skills: string[];
@@ -404,4 +426,64 @@ export function parseCallInviteMessage(body: string): CallInviteCardPayload | nu
 		return null;
 	}
 	return null;
+}
+
+// --- Tinder-Style Swipe Matching (Founders <-> Marketing Specialists & Startups) ---
+
+export type SwipeTargetType = 'user' | 'project';
+export type SwipeDirection = 'like' | 'pass' | 'super';
+
+export interface SwipeDeckCard {
+	target_type: SwipeTargetType;
+	target_id: string;
+	owner_user_id: string;
+	title: string;
+	subtitle: string;
+	username: string;
+	slug?: string;
+	avatar_url: string;
+	cover_image_url?: string;
+	role_domain: RoleDomain;
+	availability?: AvailabilityStatus;
+	stage?: ProjectStage;
+	location?: string;
+	years_experience?: number;
+	bio: string;
+	skills: string[];
+	open_roles?: string[];
+	looking_for_cofounder?: boolean;
+	projects_count?: number;
+	upvotes_count?: number;
+	has_swiped_you: boolean;
+	incoming_note?: string;
+}
+
+export interface IncomingSwipe {
+	swipe_id: string;
+	swiper: Participant;
+	swiper_domain: RoleDomain;
+	swiper_skills: string[];
+	target_type: SwipeTargetType;
+	target_id: string;
+	project_slug?: string;
+	project_title?: string;
+	direction: SwipeDirection;
+	note: string;
+	created_at: string;
+}
+
+export interface MatchRecord {
+	id: string;
+	peer: Participant;
+	peer_domain: RoleDomain;
+	peer_skills: string[];
+	project_slug?: string;
+	project_title?: string;
+	conversation_id?: string;
+	created_at: string;
+}
+
+export interface SwipeResult {
+	matched: boolean;
+	match?: MatchRecord | null;
 }

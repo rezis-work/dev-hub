@@ -27,13 +27,14 @@ type UpdateProfileInput struct {
 	GitHubURL       string
 	LinkedInURL     string
 	WebsiteURL      string
+	RoleDomain      domain.RoleDomain
 	Availability    domain.AvailabilityStatus
 	YearsExperience int
 	Skills          []string
 }
 
 type AuthStore interface {
-	CreateUserWithProfile(ctx context.Context, email, username, displayName, passwordHash string) (*domain.AuthenticatedUser, error)
+	CreateUserWithProfile(ctx context.Context, email, username, displayName, passwordHash string, roleDomain domain.RoleDomain, initialSkills []string) (*domain.AuthenticatedUser, error)
 	GetUserCredentialsByEmail(ctx context.Context, email string) (*domain.User, error)
 	GetAuthenticatedUserByID(ctx context.Context, userID string) (*domain.AuthenticatedUser, error)
 	CreateSession(ctx context.Context, userID, tokenHash, userAgent, ipAddress string, expiresAt time.Time) error
@@ -51,7 +52,7 @@ func NewPostgresAuthStore(pool *pgxpool.Pool) *PostgresAuthStore {
 	return &PostgresAuthStore{pool: pool}
 }
 
-func (s *PostgresAuthStore) CreateUserWithProfile(ctx context.Context, email, username, displayName, passwordHash string) (*domain.AuthenticatedUser, error) {
+func (s *PostgresAuthStore) CreateUserWithProfile(ctx context.Context, email, username, displayName, passwordHash string, roleDomain domain.RoleDomain, initialSkills []string) (*domain.AuthenticatedUser, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin tx: %w", err)
@@ -73,12 +74,18 @@ func (s *PostgresAuthStore) CreateUserWithProfile(ctx context.Context, email, us
 		return nil, fmt.Errorf("insert user: %w", err)
 	}
 
+	rDomain := domain.NormalizeRoleDomain(string(roleDomain))
+	skills := initialSkills
+	if skills == nil {
+		skills = []string{}
+	}
+
 	err = tx.QueryRow(ctx, `
-		INSERT INTO profiles (user_id, display_name)
-		VALUES ($1::uuid, $2)
+		INSERT INTO profiles (user_id, display_name, role_domain, skills)
+		VALUES ($1::uuid, $2, $3, $4)
 		RETURNING user_id::text, display_name, headline, bio, location, avatar_url,
-		          github_url, linkedin_url, website_url, availability, years_experience, skills, updated_at
-	`, u.ID, displayName).Scan(
+		          github_url, linkedin_url, website_url, role_domain, availability, years_experience, skills, updated_at
+	`, u.ID, displayName, string(rDomain), skills).Scan(
 		&u.Profile.UserID,
 		&u.Profile.DisplayName,
 		&u.Profile.Headline,
@@ -88,6 +95,7 @@ func (s *PostgresAuthStore) CreateUserWithProfile(ctx context.Context, email, us
 		&u.Profile.GitHubURL,
 		&u.Profile.LinkedInURL,
 		&u.Profile.WebsiteURL,
+		&u.Profile.RoleDomain,
 		&u.Profile.Availability,
 		&u.Profile.YearsExperience,
 		&u.Profile.Skills,
@@ -129,7 +137,7 @@ func (s *PostgresAuthStore) GetAuthenticatedUserByID(ctx context.Context, userID
 	err := s.pool.QueryRow(ctx, `
 		SELECT u.id::text, u.email, u.username, u.created_at,
 		       p.user_id::text, p.display_name, p.headline, p.bio, p.location, p.avatar_url,
-		       p.github_url, p.linkedin_url, p.website_url, p.availability, p.years_experience, p.skills, p.updated_at
+		       p.github_url, p.linkedin_url, p.website_url, p.role_domain, p.availability, p.years_experience, p.skills, p.updated_at
 		FROM users u
 		JOIN profiles p ON p.user_id = u.id
 		WHERE u.id = $1::uuid
@@ -137,7 +145,7 @@ func (s *PostgresAuthStore) GetAuthenticatedUserByID(ctx context.Context, userID
 		&u.ID, &u.Email, &u.Username, &u.CreatedAt,
 		&u.Profile.UserID, &u.Profile.DisplayName, &u.Profile.Headline, &u.Profile.Bio,
 		&u.Profile.Location, &u.Profile.AvatarURL, &u.Profile.GitHubURL, &u.Profile.LinkedInURL,
-		&u.Profile.WebsiteURL, &u.Profile.Availability, &u.Profile.YearsExperience,
+		&u.Profile.WebsiteURL, &u.Profile.RoleDomain, &u.Profile.Availability, &u.Profile.YearsExperience,
 		&u.Profile.Skills, &u.Profile.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -168,7 +176,7 @@ func (s *PostgresAuthStore) GetUserBySessionTokenHash(ctx context.Context, token
 	err := s.pool.QueryRow(ctx, `
 		SELECT u.id::text, u.email, u.username, u.created_at,
 		       p.user_id::text, p.display_name, p.headline, p.bio, p.location, p.avatar_url,
-		       p.github_url, p.linkedin_url, p.website_url, p.availability, p.years_experience, p.skills, p.updated_at
+		       p.github_url, p.linkedin_url, p.website_url, p.role_domain, p.availability, p.years_experience, p.skills, p.updated_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		JOIN profiles p ON p.user_id = u.id
@@ -177,7 +185,7 @@ func (s *PostgresAuthStore) GetUserBySessionTokenHash(ctx context.Context, token
 		&u.ID, &u.Email, &u.Username, &u.CreatedAt,
 		&u.Profile.UserID, &u.Profile.DisplayName, &u.Profile.Headline, &u.Profile.Bio,
 		&u.Profile.Location, &u.Profile.AvatarURL, &u.Profile.GitHubURL, &u.Profile.LinkedInURL,
-		&u.Profile.WebsiteURL, &u.Profile.Availability, &u.Profile.YearsExperience,
+		&u.Profile.WebsiteURL, &u.Profile.RoleDomain, &u.Profile.Availability, &u.Profile.YearsExperience,
 		&u.Profile.Skills, &u.Profile.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -205,7 +213,7 @@ func (s *PostgresAuthStore) GetPublicProfileByUsername(ctx context.Context, user
 	err := s.pool.QueryRow(ctx, `
 		SELECT u.username, u.created_at,
 		       p.user_id::text, p.display_name, p.headline, p.bio, p.location, p.avatar_url,
-		       p.github_url, p.linkedin_url, p.website_url, p.availability, p.years_experience, p.skills, p.updated_at
+		       p.github_url, p.linkedin_url, p.website_url, p.role_domain, p.availability, p.years_experience, p.skills, p.updated_at
 		FROM users u
 		JOIN profiles p ON p.user_id = u.id
 		WHERE u.username = $1
@@ -213,7 +221,7 @@ func (s *PostgresAuthStore) GetPublicProfileByUsername(ctx context.Context, user
 		&out.Username, &out.CreatedAt,
 		&out.Profile.UserID, &out.Profile.DisplayName, &out.Profile.Headline, &out.Profile.Bio,
 		&out.Profile.Location, &out.Profile.AvatarURL, &out.Profile.GitHubURL, &out.Profile.LinkedInURL,
-		&out.Profile.WebsiteURL, &out.Profile.Availability, &out.Profile.YearsExperience,
+		&out.Profile.WebsiteURL, &out.Profile.RoleDomain, &out.Profile.Availability, &out.Profile.YearsExperience,
 		&out.Profile.Skills, &out.Profile.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -234,6 +242,7 @@ func (s *PostgresAuthStore) UpdateProfile(ctx context.Context, userID string, in
 		skills = []string{}
 	}
 
+	rDomain := domain.NormalizeRoleDomain(string(in.RoleDomain))
 	var p domain.Profile
 	err := s.pool.QueryRow(ctx, `
 		UPDATE profiles
@@ -245,13 +254,14 @@ func (s *PostgresAuthStore) UpdateProfile(ctx context.Context, userID string, in
 		    github_url = $7,
 		    linkedin_url = $8,
 		    website_url = $9,
-		    availability = $10,
-		    years_experience = $11,
-		    skills = $12,
+		    role_domain = $10,
+		    availability = $11,
+		    years_experience = $12,
+		    skills = $13,
 		    updated_at = now()
 		WHERE user_id = $1::uuid
 		RETURNING user_id::text, display_name, headline, bio, location, avatar_url,
-		          github_url, linkedin_url, website_url, availability, years_experience, skills, updated_at
+		          github_url, linkedin_url, website_url, role_domain, availability, years_experience, skills, updated_at
 	`,
 		userID,
 		in.DisplayName,
@@ -262,12 +272,13 @@ func (s *PostgresAuthStore) UpdateProfile(ctx context.Context, userID string, in
 		in.GitHubURL,
 		in.LinkedInURL,
 		in.WebsiteURL,
+		string(rDomain),
 		string(in.Availability),
 		in.YearsExperience,
 		skills,
 	).Scan(
 		&p.UserID, &p.DisplayName, &p.Headline, &p.Bio, &p.Location, &p.AvatarURL,
-		&p.GitHubURL, &p.LinkedInURL, &p.WebsiteURL, &p.Availability, &p.YearsExperience,
+		&p.GitHubURL, &p.LinkedInURL, &p.WebsiteURL, &p.RoleDomain, &p.Availability, &p.YearsExperience,
 		&p.Skills, &p.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {

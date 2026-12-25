@@ -13,6 +13,7 @@
 		Download,
 		FileText,
 		Flame,
+		HeartHandshake,
 		LogOut,
 		MessageSquare,
 		Plus,
@@ -31,6 +32,7 @@
 	const navItems = [
 		{ label: 'Feed', href: '/', icon: Flame },
 		{ label: 'Startups', href: '/startups', icon: Rocket },
+		{ label: 'Match', href: '/match', icon: HeartHandshake },
 		{ label: 'Builders', href: '/builders', icon: Users },
 		{ label: 'CV Studio', href: '/cv', icon: FileText }
 	];

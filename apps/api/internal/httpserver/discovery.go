@@ -32,6 +32,7 @@ func (s *Server) handleListBuilders(w http.ResponseWriter, r *http.Request) {
 
 	builders, err := s.discoveryStore.ListBuilders(r.Context(), domain.BuilderFilter{
 		Query:        queryText,
+		RoleDomain:   strings.TrimSpace(q.Get("domain")),
 		Availability: strings.TrimSpace(q.Get("availability")),
 		Skill:        strings.TrimSpace(q.Get("skill")),
 		Limit:        30,

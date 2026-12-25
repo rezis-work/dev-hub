@@ -11,6 +11,7 @@ type BuilderCard struct {
 	Location        string             `json:"location"`
 	AvatarURL       string             `json:"avatar_url"`
 	GitHubURL       string             `json:"github_url"`
+	RoleDomain      RoleDomain         `json:"role_domain"`
 	Availability    AvailabilityStatus `json:"availability"`
 	YearsExperience int                `json:"years_experience"`
 	Skills          []string           `json:"skills"`
@@ -22,6 +23,7 @@ type BuilderCard struct {
 
 type BuilderFilter struct {
 	Query        string
+	RoleDomain   string
 	Availability string
 	Skill        string
 	Limit        int

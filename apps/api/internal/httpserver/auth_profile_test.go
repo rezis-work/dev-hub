@@ -38,7 +38,7 @@ func newMemoryAuthStore() *memoryAuthStore {
 	}
 }
 
-func (m *memoryAuthStore) CreateUserWithProfile(_ context.Context, email, username, displayName, passwordHash string) (*domain.AuthenticatedUser, error) {
+func (m *memoryAuthStore) CreateUserWithProfile(_ context.Context, email, username, displayName, passwordHash string, roleDomain domain.RoleDomain, initialSkills []string) (*domain.AuthenticatedUser, error) {
 	email = strings.ToLower(email)
 	username = strings.ToLower(username)
 	if _, ok := m.usersByEmail[email]; ok {
@@ -61,11 +61,16 @@ func (m *memoryAuthStore) CreateUserWithProfile(_ context.Context, email, userna
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
+	skills := initialSkills
+	if skills == nil {
+		skills = []string{}
+	}
 	p := &domain.Profile{
 		UserID:       id,
 		DisplayName:  displayName,
+		RoleDomain:   domain.NormalizeRoleDomain(string(roleDomain)),
 		Availability: domain.AvailabilityOpenToSideProjects,
-		Skills:       []string{},
+		Skills:       skills,
 		UpdatedAt:    now,
 	}
 	m.usersByID[id] = u

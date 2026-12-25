@@ -2,11 +2,14 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import IntroModal from '$lib/components/IntroModal.svelte';
-	import { AVAILABILITY_META, type AvailabilityStatus, type BuilderCard } from '$lib/types';
+	import { AVAILABILITY_META, ROLE_DOMAIN_META, type AvailabilityStatus, type BuilderCard, type RoleDomain } from '$lib/types';
 	import {
 		Briefcase,
+		Code2,
 		FileText,
+		HeartHandshake,
 		MapPin,
+		Megaphone,
 		MessageSquare,
 		Rocket,
 		Search,
@@ -26,27 +29,34 @@
 		searchQuery = data.filters.q;
 	});
 
-	const quickSkills = ['Go', 'SvelteKit', 'Python', 'TypeScript', 'Rust', 'LangGraph', 'PostgreSQL'];
+	const quickSkills = ['Go', 'SvelteKit', 'Python', 'TypeScript', 'GTM & Launch', 'DevRel', 'SEO', 'Paid Acquisition'];
+	const domainFilters: { value: '' | RoleDomain; label: string }[] = [
+		{ value: '', label: 'All Talent' },
+		{ value: 'engineering', label: 'Engineers & Founders' },
+		{ value: 'marketing', label: 'Marketing & Growth' }
+	];
 	const examplePrompts = [
 		'Go + LangGraph backend co-founder',
-		'Design engineer building with SvelteKit',
-		'Founding AI systems engineer'
+		'DevRel & GTM marketing specialist for AI startup',
+		'Founding full-stack engineer'
 	];
 	const availabilityFilters: { value: '' | AvailabilityStatus; label: string }[] = [
-		{ value: '', label: 'All Builders' },
+		{ value: '', label: 'All Availability' },
 		{ value: 'looking_for_cofounder', label: 'Co-Founder' },
 		{ value: 'open_to_side_projects', label: 'Side Projects' },
 		{ value: 'open_to_work', label: 'Open to Work' },
 		{ value: 'hiring', label: 'Hiring' }
 	];
 
-	function buildUrl(overrides: { q?: string; availability?: string; skill?: string }) {
+	function buildUrl(overrides: { q?: string; domain?: string; availability?: string; skill?: string }) {
 		const params = new URLSearchParams();
 		const q = overrides.q !== undefined ? overrides.q : data.filters.q;
+		const dom = overrides.domain !== undefined ? overrides.domain : data.filters.domain;
 		const av =
 			overrides.availability !== undefined ? overrides.availability : data.filters.availability;
 		const skill = overrides.skill !== undefined ? overrides.skill : data.filters.skill;
 		if (q) params.set('q', q);
+		if (dom) params.set('domain', dom);
 		if (av) params.set('availability', av);
 		if (skill) params.set('skill', skill);
 		const qs = params.toString();
@@ -87,6 +97,10 @@
 		return AVAILABILITY_META[av] ?? AVAILABILITY_META.open_to_side_projects;
 	}
 
+	function roleMeta(rd?: RoleDomain) {
+		return rd === 'marketing' ? ROLE_DOMAIN_META.marketing : ROLE_DOMAIN_META.engineering;
+	}
+
 	function handleKeydown(e: KeyboardEvent) {
 		if (
 			e.key === '/' &&
@@ -124,21 +138,30 @@
 						<span>Semantic pgvector Match</span>
 					</div>
 					<h1 class="mt-2 text-2xl font-bold tracking-[-0.03em] text-zinc-50 sm:text-[32px] sm:leading-tight">
-						Find engineers &amp; technical co-founders.
+						Find engineers, founders &amp; growth marketers.
 					</h1>
 					<p class="mt-1.5 max-w-2xl text-sm text-zinc-400">
-						Describe who you want to build with in plain English or filter by stack and availability.
+						Search across engineering &amp; marketing talent in plain English, or swipe to match Tinder-style.
 					</p>
 				</div>
 
-				{#if data.semanticUsed}
-					<span
-						class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1 font-mono text-[11px] font-medium text-emerald-300"
+				<div class="flex flex-wrap items-center gap-2">
+					<a
+						href="/match"
+						class="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500/25 to-emerald-500/25 border border-fuchsia-400/35 px-3.5 py-1.5 text-xs font-semibold text-zinc-100 transition hover:border-emerald-400/50"
 					>
-						<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-						pgvector semantic ranking
-					</span>
-				{/if}
+						<HeartHandshake class="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
+						Swipe Match
+					</a>
+					{#if data.semanticUsed}
+						<span
+							class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1 font-mono text-[11px] font-medium text-emerald-300"
+						>
+							<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+							pgvector semantic ranking
+						</span>
+					{/if}
+				</div>
 			</div>
 
 			<!-- Natural-Language AI Search Bar -->
@@ -190,22 +213,43 @@
 			<div class="mt-4 space-y-3 border-t border-white/[0.06] pt-4">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div class="flex flex-wrap items-center gap-1.5">
-						{#each availabilityFilters as item}
+						{#each domainFilters as df}
 							<a
-								href={buildUrl({ availability: item.value })}
-								class="inline-flex min-h-[34px] items-center rounded-lg border px-3 py-1 text-xs font-medium transition {data
-									.filters.availability === item.value
-									? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
+								href={buildUrl({ domain: df.value })}
+								class="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition {data
+									.filters.domain === df.value
+									? df.value === 'marketing'
+										? 'border-fuchsia-500/50 bg-fuchsia-500/15 text-fuchsia-200'
+										: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
 									: 'border-white/[0.08] bg-zinc-900/60 text-zinc-400 hover:border-white/15 hover:text-zinc-200'}"
 							>
-								{item.label}
+								{#if df.value === 'marketing'}
+									<Megaphone class="h-3.5 w-3.5" aria-hidden="true" />
+								{:else if df.value === 'engineering'}
+									<Code2 class="h-3.5 w-3.5" aria-hidden="true" />
+								{/if}
+								{df.label}
 							</a>
 						{/each}
 					</div>
 
 					<span class="font-mono text-[11px] text-zinc-500">
-						{data.builders.length} {data.builders.length === 1 ? 'engineer' : 'engineers'}
+						{data.builders.length} {data.builders.length === 1 ? 'member' : 'members'}
 					</span>
+				</div>
+
+				<div class="flex flex-wrap items-center gap-1.5">
+					{#each availabilityFilters as item}
+						<a
+							href={buildUrl({ availability: item.value })}
+							class="inline-flex min-h-[32px] items-center rounded-lg border px-2.5 py-1 text-[11px] font-medium transition {data
+								.filters.availability === item.value
+								? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300'
+								: 'border-white/[0.08] bg-zinc-900/60 text-zinc-400 hover:border-white/15 hover:text-zinc-200'}"
+						>
+							{item.label}
+						</a>
+					{/each}
 				</div>
 
 				<div class="flex flex-wrap items-center gap-1.5">
@@ -298,7 +342,17 @@
 								{/if}
 							</div>
 
-							<div class="mt-3.5 flex flex-wrap items-center gap-2.5 text-[11px]">
+							<div class="mt-3.5 flex flex-wrap items-center gap-2 text-[11px]">
+								<span
+									class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium {roleMeta(b.role_domain).badgeClass}"
+								>
+									{#if b.role_domain === 'marketing'}
+										<Megaphone class="h-3 w-3" aria-hidden="true" />
+									{:else}
+										<Code2 class="h-3 w-3" aria-hidden="true" />
+									{/if}
+									{roleMeta(b.role_domain).shortLabel}
+								</span>
 								<span
 									class="rounded-full border px-2.5 py-0.5 font-medium {availabilityMeta(b.availability).badgeClass}"
 								>

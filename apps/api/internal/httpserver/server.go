@@ -28,6 +28,7 @@ type Server struct {
 	copilotStore   repository.CopilotStore
 	mediaStore     repository.MediaStore
 	meetingStore   repository.MeetingStore
+	matchStore     repository.MatchStore
 	broker         *messaging.Broker
 	router         chi.Router
 }
@@ -47,12 +48,15 @@ func New(
 ) *Server {
 	var ms repository.MediaStore
 	var mts repository.MeetingStore
+	var matchSt repository.MatchStore
 	for _, st := range extraStores {
 		switch v := st.(type) {
 		case repository.MediaStore:
 			ms = v
 		case repository.MeetingStore:
 			mts = v
+		case repository.MatchStore:
+			matchSt = v
 		}
 	}
 	s := &Server{
@@ -68,6 +72,7 @@ func New(
 		copilotStore:   copilotStore,
 		mediaStore:     ms,
 		meetingStore:   mts,
+		matchStore:     matchSt,
 		broker:         messaging.NewBroker(),
 	}
 	s.router = s.buildRouter()
@@ -175,6 +180,17 @@ func (s *Server) buildRouter() chi.Router {
 			r.Post("/meetings", s.handleCreateMeeting)
 			r.Get("/meetings/{callID}", s.handleGetMeeting)
 			r.Patch("/meetings/{callID}", s.handleUpdateMeetingStatus)
+		})
+
+		// Tinder-Style Swipe Matching (Founders & Engineers <-> Marketing Specialists & Startups)
+		r.Route("/match", func(r chi.Router) {
+			r.Use(s.requireAuth)
+			r.Get("/deck", s.handleGetSwipeDeck)
+			r.Post("/swipe", s.handleRecordSwipe)
+			r.Get("/incoming", s.handleListIncomingSwipes)
+			r.Post("/incoming/{id}/respond", s.handleRespondIncomingSwipe)
+			r.Get("/matches", s.handleListMatches)
+			r.Delete("/swipes/passes", s.handleResetPassedSwipes)
 		})
 
 		// Phase 5: Helper AI ("Hub Copilot") & 50k Free-Plan Token Quota

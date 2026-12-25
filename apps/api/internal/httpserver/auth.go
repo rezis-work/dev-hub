@@ -71,10 +71,12 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 }
 
 type registerRequest struct {
-	Email       string `json:"email"`
-	Username    string `json:"username"`
-	DisplayName string `json:"display_name"`
-	Password    string `json:"password"`
+	Email       string   `json:"email"`
+	Username    string   `json:"username"`
+	DisplayName string   `json:"display_name"`
+	Password    string   `json:"password"`
+	RoleDomain  string   `json:"role_domain"`
+	Skills      []string `json:"skills"`
 }
 
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +117,10 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := s.authStore.CreateUserWithProfile(r.Context(), email, username, displayName, hash)
+	roleDomain := domain.NormalizeRoleDomain(strings.ToLower(strings.TrimSpace(req.RoleDomain)))
+	initialSkills := sanitizeSkills(req.Skills)
+
+	user, err := s.authStore.CreateUserWithProfile(r.Context(), email, username, displayName, hash, roleDomain, initialSkills)
 	if err != nil {
 		if errors.Is(err, repository.ErrAlreadyExists) {
 			writeError(w, http.StatusConflict, "an account with that email or username already exists")

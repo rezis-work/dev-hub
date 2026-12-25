@@ -20,6 +20,7 @@ type updateProfileRequest struct {
 	GitHubURL       string   `json:"github_url"`
 	LinkedInURL     string   `json:"linkedin_url"`
 	WebsiteURL      string   `json:"website_url"`
+	RoleDomain      string   `json:"role_domain"`
 	Availability    string   `json:"availability"`
 	YearsExperience int      `json:"years_experience"`
 	Skills          []string `json:"skills"`
@@ -115,6 +116,15 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 	cleanedSkills := sanitizeSkills(req.Skills)
 
+	roleDomain := user.Profile.RoleDomain
+	if trimmedRole := strings.ToLower(strings.TrimSpace(req.RoleDomain)); trimmedRole != "" {
+		if !domain.IsValidRoleDomain(trimmedRole) {
+			writeError(w, http.StatusBadRequest, "role_domain must be 'engineering' or 'marketing'")
+			return
+		}
+		roleDomain = domain.RoleDomain(trimmedRole)
+	}
+
 	updated, err := s.authStore.UpdateProfile(r.Context(), user.ID, repository.UpdateProfileInput{
 		DisplayName:     displayName,
 		Headline:        strings.TrimSpace(req.Headline),
@@ -124,6 +134,7 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 		GitHubURL:       strings.TrimSpace(req.GitHubURL),
 		LinkedInURL:     strings.TrimSpace(req.LinkedInURL),
 		WebsiteURL:      strings.TrimSpace(req.WebsiteURL),
+		RoleDomain:      roleDomain,
 		Availability:    domain.AvailabilityStatus(availability),
 		YearsExperience: req.YearsExperience,
 		Skills:          cleanedSkills,

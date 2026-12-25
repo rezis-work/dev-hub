@@ -2,6 +2,29 @@ package domain
 
 import "time"
 
+type RoleDomain string
+
+const (
+	RoleDomainEngineering RoleDomain = "engineering"
+	RoleDomainMarketing   RoleDomain = "marketing"
+)
+
+func IsValidRoleDomain(v string) bool {
+	switch RoleDomain(v) {
+	case RoleDomainEngineering, RoleDomainMarketing:
+		return true
+	default:
+		return false
+	}
+}
+
+func NormalizeRoleDomain(v string) RoleDomain {
+	if RoleDomain(v) == RoleDomainMarketing {
+		return RoleDomainMarketing
+	}
+	return RoleDomainEngineering
+}
+
 type AvailabilityStatus string
 
 const (
@@ -44,6 +67,7 @@ type Profile struct {
 	GitHubURL       string             `json:"github_url"`
 	LinkedInURL     string             `json:"linkedin_url"`
 	WebsiteURL      string             `json:"website_url"`
+	RoleDomain      RoleDomain         `json:"role_domain"`
 	Availability    AvailabilityStatus `json:"availability"`
 	YearsExperience int                `json:"years_experience"`
 	Skills          []string           `json:"skills"`
