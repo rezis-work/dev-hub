@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import ScheduleMeetingModal from '$lib/components/ScheduleMeetingModal.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import {
 		MEETING_TYPE_META,
 		parseCallInviteMessage,
@@ -457,17 +458,14 @@
 							{#each pendingIncoming as req (req.id)}
 								<div class="rounded-xl border border-white/[0.08] bg-zinc-950/90 p-3.5">
 									<div class="flex items-center gap-2.5">
-										{#if req.sender.avatar_url}
-											<img
-												src={req.sender.avatar_url}
-												alt={req.sender.display_name}
-												class="h-8 w-8 rounded-xl object-cover ring-1 ring-white/10"
-											/>
-										{:else}
-											<span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 font-mono text-[11px] font-bold text-emerald-300">
-												{req.sender.display_name.slice(0, 2).toUpperCase()}
-											</span>
-										{/if}
+										<UserAvatar
+											src={req.sender.avatar_url}
+											name={req.sender.display_name}
+											username={req.sender.username}
+											size="sm"
+											shape="rounded"
+											className="h-8 w-8 ring-1 ring-white/10"
+										/>
 										<div class="min-w-0">
 											<a
 												href={`/@${req.sender.username}`}
@@ -542,17 +540,14 @@
 										? 'border-emerald-500/45 bg-emerald-500/10'
 										: 'border-white/[0.06] bg-zinc-950/65 hover:border-white/15 hover:bg-zinc-900/70'}"
 								>
-									{#if conv.peer.avatar_url}
-										<img
-											src={conv.peer.avatar_url}
-											alt={conv.peer.display_name}
-											class="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-white/10"
-										/>
-									{:else}
-										<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-800 font-mono text-xs font-bold text-emerald-300">
-											{conv.peer.display_name.slice(0, 2).toUpperCase()}
-										</span>
-									{/if}
+									<UserAvatar
+										src={conv.peer.avatar_url}
+										name={conv.peer.display_name}
+										username={conv.peer.username}
+										size="md"
+										shape="rounded"
+										className="h-9 w-9 ring-1 ring-white/10"
+									/>
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="truncate text-sm font-semibold text-zinc-100">
@@ -623,17 +618,14 @@
 								<ArrowLeft class="h-4 w-4" aria-hidden="true" />
 							</button>
 
-							{#if activeConversation.peer.avatar_url}
-								<img
-									src={activeConversation.peer.avatar_url}
-									alt={activeConversation.peer.display_name}
-									class="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-white/10"
-								/>
-							{:else}
-								<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 font-mono text-xs font-bold text-emerald-300">
-									{activeConversation.peer.display_name.slice(0, 2).toUpperCase()}
-								</span>
-							{/if}
+							<UserAvatar
+								src={activeConversation.peer.avatar_url}
+								name={activeConversation.peer.display_name}
+								username={activeConversation.peer.username}
+								size="md"
+								shape="rounded"
+								className="h-9 w-9 ring-1 ring-white/10"
+							/>
 
 							<div class="min-w-0">
 								<a

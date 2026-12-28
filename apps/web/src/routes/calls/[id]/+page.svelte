@@ -10,6 +10,7 @@
 	} from '@stream-io/video-client';
 	import CallVideoTile from '$lib/components/CallVideoTile.svelte';
 	import Logo from '$lib/components/Logo.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { MEETING_TYPE_META, parseCallInviteMessage } from '$lib/types';
 	import {
 		ArrowLeft,
@@ -467,17 +468,15 @@
 							></video>
 						{:else}
 							<div class="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
-								{#if data.user.profile.avatar_url}
-									<img
-										src={data.user.profile.avatar_url}
-										alt={data.stream.user.name}
-										class="h-20 w-20 rounded-full object-cover ring-2 ring-emerald-500/35"
-									/>
-								{:else}
-									<div class="flex h-20 w-20 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15 font-mono text-2xl font-bold text-emerald-300">
-										{data.stream.user.name.slice(0, 2).toUpperCase()}
-									</div>
-								{/if}
+								<UserAvatar
+									src={data.user.profile.avatar_url}
+									name={data.stream.user.name}
+									username={data.user.username}
+									roleDomain={data.user.profile.role_domain}
+									size="xl"
+									shape="circle"
+									className="h-20 w-20 ring-2 ring-emerald-500/40 shadow-xl"
+								/>
 								<p class="text-xs text-zinc-400">
 									{previewBlocked ? 'Camera preview unavailable — you can still join with audio' : 'Camera is off'}
 								</p>

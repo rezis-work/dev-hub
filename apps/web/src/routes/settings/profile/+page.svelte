@@ -145,8 +145,10 @@
 					name="avatarUrl"
 					kind="avatar"
 					variant="avatar"
-					label="Profile Photo"
+					label="Profile Photo & Character"
 					fallbackText={initials}
+					avatarSeed={data.user.username}
+					{roleDomain}
 				/>
 
 				<div class="grid gap-4 sm:grid-cols-2">

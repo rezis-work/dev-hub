@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { pwa } from '$lib/pwa.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import {
 		ChevronRight,
 		Download,
@@ -30,6 +31,7 @@
 		profile: {
 			display_name: string;
 			avatar_url?: string | null;
+			role_domain?: string;
 		};
 	}
 
@@ -347,19 +349,15 @@
 					class="mb-3 flex items-center justify-between rounded-2xl border border-white/[0.08] bg-zinc-900/80 p-3 transition active:scale-[0.99]"
 				>
 					<div class="flex items-center gap-3 min-w-0">
-						{#if user.profile.avatar_url}
-							<img
-								src={user.profile.avatar_url}
-								alt={user.profile.display_name}
-								class="h-11 w-11 rounded-2xl object-cover ring-1 ring-white/15"
-							/>
-						{:else}
-							<div
-								class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30"
-							>
-								<User class="h-5 w-5" />
-							</div>
-						{/if}
+						<UserAvatar
+							src={user.profile.avatar_url}
+							name={user.profile.display_name}
+							username={user.username}
+							roleDomain={user.profile.role_domain}
+							size="md"
+							shape="squircle"
+							className="h-11 w-11 ring-1 ring-white/15"
+						/>
 						<div class="min-w-0">
 							<p class="truncate text-sm font-semibold text-zinc-100">
 								{user.profile.display_name || user.username}
@@ -597,11 +595,14 @@
 								? 'border border-emerald-400/35 bg-gradient-to-b from-emerald-500/25 to-emerald-500/10 text-emerald-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
 								: 'border border-white/[0.08] bg-gradient-to-b from-zinc-800/85 to-zinc-900/90 text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'}"
 					>
-						{#if item.kind === 'account' && user?.profile.avatar_url}
-							<img
+						{#if item.kind === 'account' && user}
+							<UserAvatar
 								src={user.profile.avatar_url}
-								alt={user.profile.display_name}
-								class="h-full w-full object-cover"
+								name={user.profile.display_name}
+								username={user.username}
+								roleDomain={user.profile.role_domain}
+								size="full"
+								shape="none"
 							/>
 						{:else}
 							<item.icon class="h-[18px] w-[18px] min-[390px]:h-[19px] min-[390px]:w-[19px]" />

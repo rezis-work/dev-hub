@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import IntroModal from '$lib/components/IntroModal.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { AVAILABILITY_META, PROJECT_STAGE_META, ROLE_DOMAIN_META, type ProjectStage } from '$lib/types';
 	import {
 		ArrowBigUp,
@@ -110,19 +111,15 @@
 				<div class="-mt-11 flex flex-col gap-5 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
 					<div class="flex items-end gap-4">
 						<div class="relative shrink-0">
-							{#if profile.avatar_url}
-								<img
-									src={profile.avatar_url}
-									alt={profile.display_name}
-									class="h-20 w-20 rounded-2xl border-2 border-[#09090b] object-cover shadow-xl ring-1 ring-white/15 sm:h-24 sm:w-24"
-								/>
-							{:else}
-								<div
-									class="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-[#09090b] bg-gradient-to-br from-emerald-500/25 to-zinc-900 font-mono text-xl font-bold text-emerald-300 shadow-xl ring-1 ring-emerald-500/35 sm:h-24 sm:w-24 sm:text-2xl"
-								>
-									{initials}
-								</div>
-							{/if}
+							<UserAvatar
+								src={profile.avatar_url}
+								name={profile.display_name}
+								username={data.developer.username}
+								roleDomain={profile.role_domain}
+								size="2xl"
+								shape="squircle"
+								className="border-2 border-[#09090b] shadow-xl ring-1 ring-white/15"
+							/>
 							<span
 								aria-hidden="true"
 								class="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-[#09090b] bg-emerald-400"

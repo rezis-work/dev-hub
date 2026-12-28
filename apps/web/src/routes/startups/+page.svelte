@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import IntroModal from '$lib/components/IntroModal.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { PROJECT_STAGE_META, type ProjectStage, type StartupCard } from '$lib/types';
 	import {
 		ArrowBigUp,
@@ -354,17 +355,14 @@
 									href={`/@${st.author.username}`}
 									class="flex items-center gap-2 text-xs text-zinc-400 transition hover:text-zinc-100"
 								>
-									{#if st.author.avatar_url}
-										<img
-											src={st.author.avatar_url}
-											alt={st.author.display_name}
-											class="h-6 w-6 rounded-full object-cover ring-1 ring-white/10"
-										/>
-									{:else}
-										<span class="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-800 font-mono text-[10px] font-semibold text-emerald-300">
-											{st.author.display_name.slice(0, 2).toUpperCase()}
-										</span>
-									{/if}
+									<UserAvatar
+										src={st.author.avatar_url}
+										name={st.author.display_name}
+										username={st.author.username}
+										size="sm"
+										shape="circle"
+										className="h-6 w-6 ring-1 ring-white/15"
+									/>
 									<span>
 										<span class="font-medium text-zinc-200">{st.author.display_name}</span>
 										<span class="ml-1 font-mono text-zinc-500">@{st.author.username}</span>

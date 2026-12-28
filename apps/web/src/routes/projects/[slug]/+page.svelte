@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import IntroModal from '$lib/components/IntroModal.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { PROJECT_STAGE_META, type ProjectComment } from '$lib/types';
 	import {
 		ArrowBigUp,
@@ -279,17 +280,14 @@
 						href={`/@${data.project.author.username}`}
 						class="flex items-center gap-2.5 text-zinc-400 transition hover:text-zinc-100"
 					>
-						{#if data.project.author.avatar_url}
-							<img
-								src={data.project.author.avatar_url}
-								alt={data.project.author.display_name}
-								class="h-8 w-8 rounded-xl object-cover ring-1 ring-white/10"
-							/>
-						{:else}
-							<span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 font-mono text-xs font-bold text-emerald-300">
-								{data.project.author.display_name.slice(0, 2).toUpperCase()}
-							</span>
-						{/if}
+						<UserAvatar
+							src={data.project.author.avatar_url}
+							name={data.project.author.display_name}
+							username={data.project.author.username}
+							size="sm"
+							shape="rounded"
+							className="h-8 w-8 ring-1 ring-white/10"
+						/>
 						<div>
 							<p class="font-semibold text-zinc-100">
 								{data.project.author.display_name}
@@ -454,13 +452,14 @@
 						<div class="rounded-xl border border-white/[0.07] bg-zinc-950/65 p-4">
 							<div class="flex items-center justify-between gap-2 text-xs">
 								<div class="flex items-center gap-2">
-									{#if c.author.avatar_url}
-										<img
-											src={c.author.avatar_url}
-											alt={c.author.display_name}
-											class="h-6 w-6 rounded-full object-cover ring-1 ring-white/10"
-										/>
-									{/if}
+									<UserAvatar
+										src={c.author.avatar_url}
+										name={c.author.display_name}
+										username={c.author.username}
+										size="sm"
+										shape="circle"
+										className="h-6 w-6 ring-1 ring-white/10"
+									/>
 									<a
 										href={`/@${c.author.username}`}
 										class="font-semibold text-zinc-100 hover:text-emerald-300"

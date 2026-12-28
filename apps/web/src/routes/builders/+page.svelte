@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import IntroModal from '$lib/components/IntroModal.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { AVAILABILITY_META, ROLE_DOMAIN_META, type AvailabilityStatus, type BuilderCard, type RoleDomain } from '$lib/types';
 	import {
 		Briefcase,
@@ -302,19 +303,15 @@
 							<div class="flex items-start justify-between gap-3">
 								<div class="flex min-w-0 items-start gap-3.5">
 									<a href={`/@${b.username}`} class="shrink-0">
-										{#if b.avatar_url}
-											<img
-												src={b.avatar_url}
-												alt={b.display_name}
-												class="h-12 w-12 rounded-2xl border border-white/10 object-cover"
-											/>
-										{:else}
-											<span
-												class="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/20 to-zinc-950 font-mono text-sm font-bold text-emerald-300"
-											>
-												{b.display_name.slice(0, 2).toUpperCase()}
-											</span>
-										{/if}
+										<UserAvatar
+											src={b.avatar_url}
+											name={b.display_name}
+											username={b.username}
+											roleDomain={b.role_domain}
+											size="lg"
+											shape="squircle"
+											className="border border-white/10"
+										/>
 									</a>
 
 									<div class="min-w-0">

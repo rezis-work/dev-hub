@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import SwipeDeck from '$lib/components/SwipeDeck.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import {
 		ROLE_DOMAIN_META,
 		type IncomingSwipe,
@@ -326,17 +327,15 @@
 							<div>
 								<div class="flex items-start justify-between gap-3">
 									<div class="flex items-center gap-3 min-w-0">
-										{#if item.swiper.avatar_url}
-											<img
-												src={item.swiper.avatar_url}
-												alt={item.swiper.display_name}
-												class="h-12 w-12 shrink-0 rounded-2xl object-cover ring-1 ring-white/10"
-											/>
-										{:else}
-											<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-zinc-800 font-mono text-sm font-bold text-emerald-300">
-												{item.swiper.display_name.slice(0, 2).toUpperCase()}
-											</span>
-										{/if}
+										<UserAvatar
+											src={item.swiper.avatar_url}
+											name={item.swiper.display_name}
+											username={item.swiper.username}
+											roleDomain={item.swiper_domain}
+											size="lg"
+											shape="squircle"
+											className="ring-1 ring-white/10"
+										/>
 										<div class="min-w-0">
 											<a
 												href={`/@${item.swiper.username}`}
@@ -426,17 +425,15 @@
 							<div>
 								<div class="flex items-start justify-between gap-3">
 									<div class="flex items-center gap-3 min-w-0">
-										{#if m.peer.avatar_url}
-											<img
-												src={m.peer.avatar_url}
-												alt={m.peer.display_name}
-												class="h-12 w-12 shrink-0 rounded-2xl object-cover ring-1 ring-emerald-500/30"
-											/>
-										{:else}
-											<span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 font-mono text-sm font-bold text-emerald-300">
-												{m.peer.display_name.slice(0, 2).toUpperCase()}
-											</span>
-										{/if}
+										<UserAvatar
+											src={m.peer.avatar_url}
+											name={m.peer.display_name}
+											username={m.peer.username}
+											roleDomain={m.peer_domain}
+											size="lg"
+											shape="squircle"
+											className="ring-1 ring-emerald-500/30"
+										/>
 										<div class="min-w-0">
 											<a
 												href={`/@${m.peer.username}`}
@@ -532,25 +529,29 @@
 				</p>
 
 				<div class="mt-6 flex items-center justify-center gap-4">
-					<div class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-2 border-emerald-400/60 bg-zinc-900 font-mono text-lg font-bold text-emerald-300 shadow-lg">
-						{#if data.user.profile.avatar_url}
-							<img src={data.user.profile.avatar_url} alt={data.user.profile.display_name} class="h-full w-full object-cover" />
-						{:else}
-							{data.user.profile.display_name.slice(0, 2).toUpperCase()}
-						{/if}
-					</div>
+					<UserAvatar
+						src={data.user.profile.avatar_url}
+						name={data.user.profile.display_name}
+						username={data.user.username}
+						roleDomain={data.user.profile.role_domain}
+						size="xl"
+						shape="squircle"
+						className="border-2 border-emerald-400/60 shadow-lg"
+					/>
 
 					<span class="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-r from-fuchsia-500 to-emerald-500 text-zinc-950 shadow-lg">
 						<HeartHandshake class="h-4 w-4" aria-hidden="true" />
 					</span>
 
-					<div class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-2 border-fuchsia-400/60 bg-zinc-900 font-mono text-lg font-bold text-fuchsia-300 shadow-lg">
-						{#if celebrationMatch.peer.avatar_url}
-							<img src={celebrationMatch.peer.avatar_url} alt={celebrationMatch.peer.display_name} class="h-full w-full object-cover" />
-						{:else}
-							{celebrationMatch.peer.display_name.slice(0, 2).toUpperCase()}
-						{/if}
-					</div>
+					<UserAvatar
+						src={celebrationMatch.peer.avatar_url}
+						name={celebrationMatch.peer.display_name}
+						username={celebrationMatch.peer.username}
+						roleDomain={celebrationMatch.peer_domain}
+						size="xl"
+						shape="squircle"
+						className="border-2 border-fuchsia-400/60 shadow-lg"
+					/>
 				</div>
 
 				<div class="mt-6 flex flex-col gap-2">

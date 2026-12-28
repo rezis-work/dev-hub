@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Camera, ImagePlus, Link2, Loader2, Trash2, Upload } from '@lucide/svelte';
+	import { CHARACTER_AVATARS } from '$lib/avatars';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
+	import { Camera, Check, ImagePlus, Link2, Loader2, Sparkles, Trash2, Upload } from '@lucide/svelte';
 
 	let {
 		value = $bindable(''),
@@ -7,7 +9,9 @@
 		kind = 'general',
 		variant = 'cover',
 		label = 'Image',
-		fallbackText = 'DH'
+		fallbackText = 'DH',
+		avatarSeed = '',
+		roleDomain
 	}: {
 		value: string;
 		name: string;
@@ -15,6 +19,8 @@
 		variant?: 'avatar' | 'cover';
 		label?: string;
 		fallbackText?: string;
+		avatarSeed?: string;
+		roleDomain?: string;
 	} = $props();
 
 	let uploading = $state(false);
@@ -107,64 +113,112 @@
 			}}
 			ondragleave={() => (dragOver = false)}
 			ondrop={onDrop}
-			class="flex flex-wrap items-center gap-4 rounded-xl border p-4 transition {dragOver
+			class="space-y-4 rounded-xl border p-4 transition {dragOver
 				? 'border-emerald-400/70 bg-emerald-500/10'
 				: 'border-zinc-800 bg-zinc-950/70'}"
 		>
-			<button
-				type="button"
-				disabled={uploading}
-				onclick={() => fileInputEl?.click()}
-				class="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-zinc-700/90 bg-zinc-900 transition hover:border-emerald-500/60"
-				title="Upload profile photo"
-			>
-				{#if value}
-					<img src={value} alt="Profile avatar" class="h-full w-full object-cover" />
-				{:else}
-					<span class="font-mono text-lg font-bold text-emerald-300">{fallbackText}</span>
-				{/if}
-
-				<span
-					class="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100"
+			<div class="flex flex-wrap items-center gap-4">
+				<button
+					type="button"
+					disabled={uploading}
+					onclick={() => fileInputEl?.click()}
+					class="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-zinc-700/90 bg-zinc-900 shadow-lg transition hover:border-emerald-500/60"
+					title="Upload profile photo"
 				>
-					{#if uploading}
-						<Loader2 class="h-5 w-5 animate-spin text-emerald-300" />
-					{:else}
-						<Camera class="h-5 w-5 text-white" />
-					{/if}
-				</span>
-			</button>
+					<UserAvatar
+						src={value}
+						name={fallbackText}
+						username={avatarSeed || fallbackText}
+						{roleDomain}
+						size="full"
+						shape="none"
+					/>
 
-			<div class="min-w-0 flex-1 space-y-2">
-				<p class="text-xs font-medium text-zinc-200">
-					{uploading ? 'Uploading photo...' : 'Upload or drag a profile photo'}
-				</p>
-				<p class="text-[11px] text-zinc-500">PNG, JPG, WebP, or GIF up to 5 MB. Square works best.</p>
-				<div class="flex flex-wrap items-center gap-2 pt-0.5">
-					<button
-						type="button"
-						disabled={uploading}
-						onclick={() => fileInputEl?.click()}
-						class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:border-emerald-500/50 hover:bg-zinc-800 disabled:opacity-60"
+					<span
+						class="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100"
 					>
 						{#if uploading}
-							<Loader2 class="h-3.5 w-3.5 animate-spin" />
-							Uploading...
+							<Loader2 class="h-5 w-5 animate-spin text-emerald-300" aria-hidden="true" />
 						{:else}
-							<Upload class="h-3.5 w-3.5 text-emerald-400" />
-							Choose Photo
+							<Camera class="h-5 w-5 text-white" aria-hidden="true" />
 						{/if}
-					</button>
-					{#if value}
+					</span>
+				</button>
+
+				<div class="min-w-0 flex-1 space-y-2">
+					<p class="text-xs font-medium text-zinc-200">
+						{uploading ? 'Uploading photo...' : 'Upload a photo or pick a DevHub Character'}
+					</p>
+					<p class="text-[11px] text-zinc-500">PNG, JPG, WebP, or GIF up to 5 MB. Square works best.</p>
+					<div class="flex flex-wrap items-center gap-2 pt-0.5">
 						<button
 							type="button"
-							onclick={() => (value = '')}
-							class="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 transition hover:border-rose-500/40 hover:text-rose-300"
+							disabled={uploading}
+							onclick={() => fileInputEl?.click()}
+							class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:border-emerald-500/50 hover:bg-zinc-800 disabled:opacity-60"
 						>
-							<Trash2 class="h-3.5 w-3.5" />
-							Remove
+							{#if uploading}
+								<Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+								Uploading...
+							{:else}
+								<Upload class="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+								Choose Photo
+							{/if}
 						</button>
-					{/if}
+						{#if value}
+							<button
+								type="button"
+								onclick={() => (value = '')}
+								class="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 transition hover:border-rose-500/40 hover:text-rose-300"
+							>
+								<Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+								Reset Default
+							</button>
+						{/if}
+					</div>
+				</div>
+			</div>
+
+			<!-- Curated DevHub 3D Character Picker -->
+			<div class="border-t border-white/[0.06] pt-3.5">
+				<div class="mb-2.5 flex items-center justify-between gap-2">
+					<span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+						<Sparkles class="h-3 w-3 text-emerald-400" aria-hidden="true" />
+						DevHub Characters
+					</span>
+					<span class="text-[11px] text-zinc-500">Click any character to equip</span>
+				</div>
+				<div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+					{#each CHARACTER_AVATARS as char (char.id)}
+						<button
+							type="button"
+							onclick={() => {
+								errorMsg = null;
+								value = char.src;
+							}}
+							aria-pressed={value === char.src}
+							class="group relative flex flex-col items-center gap-1.5 rounded-xl border p-2 transition {value ===
+							char.src
+								? 'border-emerald-400/70 bg-emerald-500/12 ring-1 ring-emerald-400/30'
+								: 'border-white/[0.07] bg-zinc-900/60 hover:border-white/20 hover:bg-zinc-900'}"
+						>
+							<span class="relative h-12 w-12 overflow-hidden rounded-xl ring-1 {char.ringClass}">
+								<img
+									src={char.src}
+									alt={char.label}
+									class="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
+								/>
+								{#if value === char.src}
+									<span class="absolute right-0.5 bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-zinc-950 shadow">
+										<Check class="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+									</span>
+								{/if}
+							</span>
+							<span class="truncate text-[10px] font-medium {value === char.src ? 'text-emerald-200' : 'text-zinc-400 group-hover:text-zinc-200'}">
+								{char.label}
+							</span>
+						</button>
+					{/each}
 				</div>
 			</div>
 		</div>

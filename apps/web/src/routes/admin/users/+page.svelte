@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { goto, invalidateAll } from '$app/navigation';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import {
 		AVAILABILITY_META,
 		ROLE_DOMAIN_META,
@@ -858,22 +859,15 @@
 									<!-- User identity -->
 									<td class="px-4 py-3.5 align-middle">
 										<div class="flex items-center gap-3">
-											{#if user.avatar_url}
-												<img
-													src={user.avatar_url}
-													alt={user.display_name || user.username}
-													class="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-white/12"
-												/>
-											{:else}
-												<div
-													class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-xs font-semibold {user.role_domain ===
-													'marketing'
-														? 'border-fuchsia-500/35 bg-fuchsia-500/15 text-fuchsia-200'
-														: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-200'}"
-												>
-													{initials(user.display_name, user.username)}
-												</div>
-											{/if}
+											<UserAvatar
+												src={user.avatar_url}
+												name={user.display_name}
+												username={user.username}
+												roleDomain={user.role_domain}
+												size="md"
+												shape="rounded"
+												className="ring-1 ring-white/12"
+											/>
 											<div class="min-w-0">
 												<div class="flex items-center gap-1.5">
 													<a
@@ -1053,22 +1047,15 @@
 						<article class="p-4">
 							<div class="flex items-start justify-between gap-3">
 								<div class="flex min-w-0 items-center gap-3">
-									{#if user.avatar_url}
-										<img
-											src={user.avatar_url}
-											alt={user.display_name || user.username}
-											class="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-white/12"
-										/>
-									{:else}
-										<div
-											class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border font-mono text-xs font-semibold {user.role_domain ===
-											'marketing'
-												? 'border-fuchsia-500/35 bg-fuchsia-500/15 text-fuchsia-200'
-												: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-200'}"
-										>
-											{initials(user.display_name, user.username)}
-										</div>
-									{/if}
+									<UserAvatar
+										src={user.avatar_url}
+										name={user.display_name}
+										username={user.username}
+										roleDomain={user.role_domain}
+										size="md"
+										shape="rounded"
+										className="h-11 w-11 ring-1 ring-white/12"
+									/>
 									<div class="min-w-0">
 										<div class="flex flex-wrap items-center gap-1.5">
 											<a

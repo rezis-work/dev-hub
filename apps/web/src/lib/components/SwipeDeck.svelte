@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import {
 		AVAILABILITY_META,
 		PROJECT_STAGE_META,
@@ -297,18 +298,16 @@
 
 					<!-- Avatar anchored bottom-left of hero -->
 					<div class="absolute bottom-3 left-5 flex items-end gap-3">
-						{#if topCard.avatar_url}
-							<img
-								src={topCard.avatar_url}
-								alt={topCard.title}
-								draggable="false"
-								class="h-16 w-16 rounded-2xl border-2 border-zinc-950 object-cover shadow-xl ring-1 ring-white/20"
-							/>
-						{:else}
-							<div class="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-zinc-950 bg-zinc-900 font-mono text-lg font-bold shadow-xl ring-1 ring-white/20 {topCard.role_domain === 'marketing' ? 'text-fuchsia-300' : 'text-emerald-300'}">
-								{topCard.title.slice(0, 2).toUpperCase()}
-							</div>
-						{/if}
+						<UserAvatar
+							src={topCard.avatar_url}
+							name={topCard.title}
+							username={topCard.username}
+							roleDomain={topCard.role_domain}
+							size="xl"
+							shape="squircle"
+							draggable={false}
+							className="border-2 border-zinc-950 shadow-xl ring-1 ring-white/20"
+						/>
 					</div>
 				</div>
 

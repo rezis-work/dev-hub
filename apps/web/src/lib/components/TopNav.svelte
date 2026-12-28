@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { pwa } from '$lib/pwa.svelte';
 	import Logo from '$lib/components/Logo.svelte';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import type { AuthenticatedUser } from '$lib/types';
 	import {
 		ChevronDown,
@@ -96,13 +97,6 @@
 		if (accent === 'sky') return 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]';
 		if (accent === 'violet') return 'bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.85)]';
 		return 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]';
-	}
-
-	function userInitials(u: AuthenticatedUser): string {
-		const source = (u.profile.display_name || u.username || 'U').trim();
-		const parts = source.split(/\s+/).filter(Boolean);
-		if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-		return source.slice(0, 2).toUpperCase();
 	}
 
 	function handleWindowKeydown(e: KeyboardEvent) {
@@ -237,19 +231,15 @@
 							: 'border-white/[0.09] bg-zinc-900/80 text-zinc-200 hover:border-white/[0.18] hover:bg-zinc-800/80'}"
 					>
 						<span class="relative flex h-7 w-7 shrink-0 items-center justify-center">
-							{#if user.profile.avatar_url}
-								<img
-									src={user.profile.avatar_url}
-									alt={user.profile.display_name || user.username}
-									class="h-7 w-7 rounded-full object-cover ring-1 ring-white/15"
-								/>
-							{:else}
-								<span
-									class="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15 font-mono text-[10px] font-semibold text-emerald-200"
-								>
-									{userInitials(user)}
-								</span>
-							{/if}
+							<UserAvatar
+								src={user.profile.avatar_url}
+								name={user.profile.display_name}
+								username={user.username}
+								roleDomain={user.profile.role_domain}
+								size="sm"
+								shape="circle"
+								className="ring-1 ring-white/20"
+							/>
 							{#if user.is_admin}
 								<span
 									title="Admin account"
@@ -275,24 +265,35 @@
 							class="nav-popover absolute right-0 mt-2.5 w-64 origin-top-right rounded-2xl border border-white/[0.11] bg-zinc-950/96 p-1.5 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl"
 						>
 							<!-- Identity Card -->
-							<div class="mb-1 rounded-xl border border-white/[0.06] bg-zinc-900/75 px-3 py-2.5">
-								<div class="flex items-center justify-between gap-2">
-									<p class="truncate text-sm font-semibold text-zinc-100">
-										{user.profile.display_name || user.username}
+							<div class="mb-1 flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-zinc-900/75 px-3 py-2.5">
+								<UserAvatar
+									src={user.profile.avatar_url}
+									name={user.profile.display_name}
+									username={user.username}
+									roleDomain={user.profile.role_domain}
+									size="md"
+									shape="rounded"
+									className="ring-1 ring-white/15"
+								/>
+								<div class="min-w-0 flex-1">
+									<div class="flex items-center justify-between gap-2">
+										<p class="truncate text-sm font-semibold text-zinc-100">
+											{user.profile.display_name || user.username}
+										</p>
+										{#if user.is_admin}
+											<span
+												class="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-300"
+											>
+												<Shield class="h-2.5 w-2.5" aria-hidden="true" />
+												Admin
+											</span>
+										{/if}
+									</div>
+									<p class="mt-0.5 truncate font-mono text-[11px] text-zinc-400">
+										@{user.username}
 									</p>
-									{#if user.is_admin}
-										<span
-											class="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-300"
-										>
-											<Shield class="h-2.5 w-2.5" aria-hidden="true" />
-											Admin
-										</span>
-									{/if}
+									<p class="truncate font-mono text-[11px] text-zinc-500">{user.email}</p>
 								</div>
-								<p class="mt-0.5 truncate font-mono text-[11px] text-zinc-400">
-									@{user.username}
-								</p>
-								<p class="truncate font-mono text-[11px] text-zinc-500">{user.email}</p>
 							</div>
 
 							<!-- Admin Console Shortcut (Admins Only) -->

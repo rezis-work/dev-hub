@@ -12,8 +12,12 @@ const optionalImageUrl = z
 	.string()
 	.trim()
 	.refine(
-		(v) => v === '' || /^https?:\/\/.+/.test(v) || /^\/api\/media\/[a-zA-Z0-9-]+$/.test(v),
-		'Upload an image or provide a valid http(s) URL'
+		(v) =>
+			v === '' ||
+			/^https?:\/\/.+/.test(v) ||
+			/^\/api\/media\/[a-zA-Z0-9-]+$/.test(v) ||
+			/^\/avatars\/[a-z0-9-]+\.webp$/.test(v),
+		'Upload an image, choose a DevHub character, or provide a valid http(s) URL'
 	);
 
 const profileSchema = z.object({

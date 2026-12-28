@@ -22,9 +22,10 @@ var allowedImageMIME = map[string]bool{
 }
 
 var safeMediaPathPattern = regexp.MustCompile(`^/api/media/[a-zA-Z0-9-]+$`)
+var safeAvatarPathPattern = regexp.MustCompile(`^/avatars/[a-z0-9-]+\.webp$`)
 
 func isValidImageURL(raw string) bool {
-	if safeMediaPathPattern.MatchString(raw) {
+	if safeMediaPathPattern.MatchString(raw) || safeAvatarPathPattern.MatchString(raw) {
 		return true
 	}
 	return isValidHTTPURL(raw)

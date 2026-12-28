@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import type { Project, ProjectStage } from '$lib/types';
 	import {
 		ArrowUpRight,
@@ -206,19 +207,14 @@
 					href={`/@${project.author.username}`}
 					class="inline-flex items-center gap-1.5 text-zinc-300 transition hover:text-emerald-300"
 				>
-					{#if project.author.avatar_url}
-						<img
-							src={project.author.avatar_url}
-							alt={project.author.display_name}
-							class="h-4 w-4 rounded-full object-cover ring-1 ring-zinc-700"
-						/>
-					{:else}
-						<span
-							class="flex h-4 w-4 items-center justify-center rounded-full bg-zinc-800 font-mono text-[9px] font-semibold text-zinc-300 ring-1 ring-zinc-700/80"
-						>
-							{initials}
-						</span>
-					{/if}
+					<UserAvatar
+						src={project.author.avatar_url}
+						name={project.author.display_name}
+						username={project.author.username}
+						size="xs"
+						shape="circle"
+						className="ring-1 ring-white/15"
+					/>
 					<span class="font-medium">{project.author.display_name}</span>
 				</a>
 
