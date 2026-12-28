@@ -13,12 +13,19 @@ import (
 )
 
 type CreateCVInput struct {
-	UserID    string
-	Title     string
-	ShareSlug string
-	Template  string
-	IsPublic  bool
-	Content   domain.CVContent
+	UserID         string
+	ParentCVID     *string
+	Title          string
+	ShareSlug      string
+	Template       string
+	IsPublic       bool
+	TargetCompany  string
+	TargetRole     string
+	JobURL         string
+	JobDescription string
+	MatchScore     *int
+	TailorSummary  *domain.CVTailorSummary
+	Content        domain.CVContent
 }
 
 type UpdateCVInput struct {
@@ -49,10 +56,15 @@ func NewPostgresCVStore(pool *pgxpool.Pool) *PostgresCVStore {
 	return &PostgresCVStore{pool: pool}
 }
 
+const cvSelectColumns = `
+	c.id::text, c.user_id::text, u.username, c.parent_cv_id::text, c.title, c.share_slug,
+	c.template, c.is_public, c.target_company, c.target_role, c.job_url, c.job_description,
+	c.match_score, c.tailor_summary, c.content, c.created_at, c.updated_at
+`
+
 func (s *PostgresCVStore) ListByUser(ctx context.Context, userID string) ([]domain.CV, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT c.id::text, c.user_id::text, u.username, c.title, c.share_slug, c.template, c.is_public,
-		       c.content, c.created_at, c.updated_at
+		SELECT `+cvSelectColumns+`
 		FROM cvs c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.user_id = $1::uuid
@@ -67,61 +79,42 @@ func (s *PostgresCVStore) ListByUser(ctx context.Context, userID string) ([]doma
 }
 
 func (s *PostgresCVStore) GetByIDForUser(ctx context.Context, cvID, userID string) (*domain.CV, error) {
-	var cv domain.CV
-	var rawContent []byte
-	err := s.pool.QueryRow(ctx, `
-		SELECT c.id::text, c.user_id::text, u.username, c.title, c.share_slug, c.template, c.is_public,
-		       c.content, c.created_at, c.updated_at
+	row := s.pool.QueryRow(ctx, `
+		SELECT `+cvSelectColumns+`
 		FROM cvs c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.id = $1::uuid AND c.user_id = $2::uuid
-	`, cvID, userID).Scan(
-		&cv.ID, &cv.UserID, &cv.AuthorUsername, &cv.Title, &cv.ShareSlug,
-		&cv.Template, &cv.IsPublic, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
-	)
+	`, cvID, userID)
+	cv, err := scanSingleCVRow(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get cv: %w", err)
 	}
-	if err := json.Unmarshal(rawContent, &cv.Content); err != nil {
-		return nil, fmt.Errorf("unmarshal cv content: %w", err)
-	}
-	cv.Content.Normalize()
-	return &cv, nil
+	return cv, nil
 }
 
 func (s *PostgresCVStore) GetPublicBySlug(ctx context.Context, slug string) (*domain.CV, error) {
-	var cv domain.CV
-	var rawContent []byte
-	err := s.pool.QueryRow(ctx, `
-		SELECT c.id::text, c.user_id::text, u.username, c.title, c.share_slug, c.template, c.is_public,
-		       c.content, c.created_at, c.updated_at
+	row := s.pool.QueryRow(ctx, `
+		SELECT `+cvSelectColumns+`
 		FROM cvs c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.share_slug = $1 AND c.is_public = true
-	`, strings.ToLower(strings.TrimSpace(slug))).Scan(
-		&cv.ID, &cv.UserID, &cv.AuthorUsername, &cv.Title, &cv.ShareSlug,
-		&cv.Template, &cv.IsPublic, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
-	)
+	`, strings.ToLower(strings.TrimSpace(slug)))
+	cv, err := scanSingleCVRow(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get public cv: %w", err)
 	}
-	if err := json.Unmarshal(rawContent, &cv.Content); err != nil {
-		return nil, fmt.Errorf("unmarshal public cv content: %w", err)
-	}
-	cv.Content.Normalize()
-	return &cv, nil
+	return cv, nil
 }
 
 func (s *PostgresCVStore) ListPublicByUsername(ctx context.Context, username string) ([]domain.CV, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT c.id::text, c.user_id::text, u.username, c.title, c.share_slug, c.template, c.is_public,
-		       c.content, c.created_at, c.updated_at
+		SELECT `+cvSelectColumns+`
 		FROM cvs c
 		JOIN users u ON u.id = c.user_id
 		WHERE u.username = $1 AND c.is_public = true
@@ -142,15 +135,31 @@ func (s *PostgresCVStore) Create(ctx context.Context, in CreateCVInput) (*domain
 		return nil, fmt.Errorf("marshal cv content: %w", err)
 	}
 
+	tailorPayload := []byte("{}")
+	if in.TailorSummary != nil {
+		if b, mErr := json.Marshal(in.TailorSummary); mErr == nil {
+			tailorPayload = b
+		}
+	}
+
 	var cv domain.CV
-	var rawContent []byte
+	var rawContent, rawTailor []byte
 	err = s.pool.QueryRow(ctx, `
-		INSERT INTO cvs (user_id, title, share_slug, template, is_public, content)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6::jsonb)
-		RETURNING id::text, user_id::text, title, share_slug, template, is_public, content, created_at, updated_at
-	`, in.UserID, in.Title, in.ShareSlug, in.Template, in.IsPublic, payload).Scan(
-		&cv.ID, &cv.UserID, &cv.Title, &cv.ShareSlug, &cv.Template,
-		&cv.IsPublic, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
+		INSERT INTO cvs (
+			user_id, parent_cv_id, title, share_slug, template, is_public,
+			target_company, target_role, job_url, job_description, match_score, tailor_summary, content
+		)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)
+		RETURNING id::text, user_id::text, parent_cv_id::text, title, share_slug, template, is_public,
+		          target_company, target_role, job_url, job_description, match_score, tailor_summary,
+		          content, created_at, updated_at
+	`,
+		in.UserID, in.ParentCVID, in.Title, in.ShareSlug, in.Template, in.IsPublic,
+		in.TargetCompany, in.TargetRole, in.JobURL, in.JobDescription, in.MatchScore, tailorPayload, payload,
+	).Scan(
+		&cv.ID, &cv.UserID, &cv.ParentCVID, &cv.Title, &cv.ShareSlug, &cv.Template, &cv.IsPublic,
+		&cv.TargetCompany, &cv.TargetRole, &cv.JobURL, &cv.JobDescription, &cv.MatchScore, &rawTailor,
+		&rawContent, &cv.CreatedAt, &cv.UpdatedAt,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -160,6 +169,7 @@ func (s *PostgresCVStore) Create(ctx context.Context, in CreateCVInput) (*domain
 	}
 	_ = json.Unmarshal(rawContent, &cv.Content)
 	cv.Content.Normalize()
+	cv.TailorSummary = decodeTailorSummary(rawTailor)
 	return &cv, nil
 }
 
@@ -189,7 +199,7 @@ func (s *PostgresCVStore) Update(ctx context.Context, in UpdateCVInput) (*domain
 	_, _ = tx.Exec(ctx, `INSERT INTO cv_versions (cv_id, note, content) VALUES ($1::uuid, $2, $3::jsonb)`, in.ID, in.Note, prevContent)
 
 	var cv domain.CV
-	var rawContent []byte
+	var rawContent, rawTailor []byte
 	err = tx.QueryRow(ctx, `
 		UPDATE cvs
 		SET title = $3,
@@ -198,10 +208,13 @@ func (s *PostgresCVStore) Update(ctx context.Context, in UpdateCVInput) (*domain
 		    content = $6::jsonb,
 		    updated_at = now()
 		WHERE id = $1::uuid AND user_id = $2::uuid
-		RETURNING id::text, user_id::text, title, share_slug, template, is_public, content, created_at, updated_at
+		RETURNING id::text, user_id::text, parent_cv_id::text, title, share_slug, template, is_public,
+		          target_company, target_role, job_url, job_description, match_score, tailor_summary,
+		          content, created_at, updated_at
 	`, in.ID, in.UserID, in.Title, in.Template, in.IsPublic, payload).Scan(
-		&cv.ID, &cv.UserID, &cv.Title, &cv.ShareSlug, &cv.Template,
-		&cv.IsPublic, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
+		&cv.ID, &cv.UserID, &cv.ParentCVID, &cv.Title, &cv.ShareSlug, &cv.Template, &cv.IsPublic,
+		&cv.TargetCompany, &cv.TargetRole, &cv.JobURL, &cv.JobDescription, &cv.MatchScore, &rawTailor,
+		&rawContent, &cv.CreatedAt, &cv.UpdatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("update cv: %w", err)
@@ -213,6 +226,7 @@ func (s *PostgresCVStore) Update(ctx context.Context, in UpdateCVInput) (*domain
 
 	_ = json.Unmarshal(rawContent, &cv.Content)
 	cv.Content.Normalize()
+	cv.TailorSummary = decodeTailorSummary(rawTailor)
 	return &cv, nil
 }
 
@@ -227,14 +241,47 @@ func (s *PostgresCVStore) Delete(ctx context.Context, cvID, userID string) error
 	return nil
 }
 
+func decodeTailorSummary(raw []byte) *domain.CVTailorSummary {
+	if len(raw) == 0 || string(raw) == "{}" || string(raw) == "null" {
+		return nil
+	}
+	var out domain.CVTailorSummary
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	if len(out.MatchedSkills) == 0 && len(out.MissingSkills) == 0 && len(out.KeyChanges) == 0 && len(out.Advice) == 0 && out.CoverPitch == "" {
+		return nil
+	}
+	return &out
+}
+
+func scanSingleCVRow(row pgx.Row) (*domain.CV, error) {
+	var cv domain.CV
+	var rawContent, rawTailor []byte
+	if err := row.Scan(
+		&cv.ID, &cv.UserID, &cv.AuthorUsername, &cv.ParentCVID, &cv.Title, &cv.ShareSlug,
+		&cv.Template, &cv.IsPublic, &cv.TargetCompany, &cv.TargetRole, &cv.JobURL, &cv.JobDescription,
+		&cv.MatchScore, &rawTailor, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(rawContent, &cv.Content); err != nil {
+		return nil, fmt.Errorf("unmarshal cv: %w", err)
+	}
+	cv.Content.Normalize()
+	cv.TailorSummary = decodeTailorSummary(rawTailor)
+	return &cv, nil
+}
+
 func scanCVRows(rows pgx.Rows) ([]domain.CV, error) {
 	out := make([]domain.CV, 0)
 	for rows.Next() {
 		var cv domain.CV
-		var rawContent []byte
+		var rawContent, rawTailor []byte
 		if err := rows.Scan(
-			&cv.ID, &cv.UserID, &cv.AuthorUsername, &cv.Title, &cv.ShareSlug,
-			&cv.Template, &cv.IsPublic, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
+			&cv.ID, &cv.UserID, &cv.AuthorUsername, &cv.ParentCVID, &cv.Title, &cv.ShareSlug,
+			&cv.Template, &cv.IsPublic, &cv.TargetCompany, &cv.TargetRole, &cv.JobURL, &cv.JobDescription,
+			&cv.MatchScore, &rawTailor, &rawContent, &cv.CreatedAt, &cv.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan cv: %w", err)
 		}
@@ -242,6 +289,7 @@ func scanCVRows(rows pgx.Rows) ([]domain.CV, error) {
 			return nil, fmt.Errorf("unmarshal cv: %w", err)
 		}
 		cv.Content.Normalize()
+		cv.TailorSummary = decodeTailorSummary(rawTailor)
 		out = append(out, cv)
 	}
 	return out, rows.Err()

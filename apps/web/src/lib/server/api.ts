@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/private';
 import type {
 	AdminUsersPage,
 	AIQuota,
+	AssistCVResponse,
 	AuthenticatedUser,
 	BuilderCard,
 	ConnectionRequest,
@@ -13,6 +14,7 @@ import type {
 	CVContent,
 	CVTemplate,
 	EnhanceBulletResponse,
+	FetchJobResponse,
 	IncomingSwipe,
 	MatchRecord,
 	Meeting,
@@ -387,7 +389,80 @@ export function bootstrapCV(
 			method: 'POST',
 			sessionToken,
 			body: payload,
-			timeoutMs: 45000
+			timeoutMs: 60000
+		}
+	);
+}
+
+export function fetchJobPosting(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	url: string
+) {
+	return apiRequest<FetchJobResponse>(fetchFn, '/api/v1/cvs/ai/fetch-job', {
+		method: 'POST',
+		sessionToken,
+		body: { url },
+		timeoutMs: 20000
+	});
+}
+
+export function generateCVWithAI(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	payload: { instruction: string; title?: string; template?: CVTemplate; use_profile?: boolean }
+) {
+	return apiRequest<{ cv: CV; changes_summary: string[]; provider: string }>(
+		fetchFn,
+		'/api/v1/cvs/ai/generate',
+		{
+			method: 'POST',
+			sessionToken,
+			body: payload,
+			timeoutMs: 65000
+		}
+	);
+}
+
+export function assistCV(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	cvId: string,
+	payload: { instruction: string; content?: CVContent }
+) {
+	return apiRequest<AssistCVResponse>(
+		fetchFn,
+		`/api/v1/cvs/${encodeURIComponent(cvId)}/ai/assist`,
+		{
+			method: 'POST',
+			sessionToken,
+			body: payload,
+			timeoutMs: 65000
+		}
+	);
+}
+
+export function createTailoredCVForJob(
+	fetchFn: typeof fetch,
+	sessionToken: string,
+	masterCvId: string,
+	payload: {
+		job_url?: string;
+		job_description?: string;
+		target_company?: string;
+		target_role?: string;
+		instructions?: string;
+		template?: CVTemplate;
+	}
+) {
+	return apiRequest<{ cv: CV; provider: string; fallback_needed?: boolean }>(
+		fetchFn,
+		`/api/v1/cvs/${encodeURIComponent(masterCvId)}/ai/create-tailored`,
+		{
+			method: 'POST',
+			sessionToken,
+			body: payload,
+			timeoutMs: 65000
 		}
 	);
 }

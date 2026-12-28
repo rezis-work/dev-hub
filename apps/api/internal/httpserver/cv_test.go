@@ -72,15 +72,22 @@ func (m *memoryCVStore) Create(_ context.Context, in repository.CreateCVInput) (
 	id := fmt.Sprintf("cv-%d", m.seq)
 	now := time.Now().UTC()
 	cv := &domain.CV{
-		ID:        id,
-		UserID:    in.UserID,
-		Title:     in.Title,
-		ShareSlug: in.ShareSlug,
-		Template:  in.Template,
-		IsPublic:  in.IsPublic,
-		Content:   in.Content,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:             id,
+		UserID:         in.UserID,
+		ParentCVID:     in.ParentCVID,
+		Title:          in.Title,
+		ShareSlug:      in.ShareSlug,
+		Template:       in.Template,
+		IsPublic:       in.IsPublic,
+		TargetCompany:  in.TargetCompany,
+		TargetRole:     in.TargetRole,
+		JobURL:         in.JobURL,
+		JobDescription: in.JobDescription,
+		MatchScore:     in.MatchScore,
+		TailorSummary:  in.TailorSummary,
+		Content:        in.Content,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 	m.items[id] = cv
 	copyCV := *cv
@@ -139,6 +146,46 @@ func TestCVBuilderAndAIWorkflows(t *testing.T) {
 				},
 				Advice:   []string{"Highlight Go microservices."},
 				Provider: "mock",
+			})
+		case "/internal/cv/fetch-job":
+			_ = json.NewEncoder(w).Encode(ai.FetchJobResponse{
+				OK:          true,
+				URL:         "https://boards.greenhouse.io/stripe/jobs/123",
+				Company:     "Stripe",
+				Role:        "Staff Go Engineer",
+				Description: "Build ultra-reliable Go payments infrastructure backed by PostgreSQL and distributed ledgers.",
+				Source:      "jsonld",
+			})
+		case "/internal/cv/assist":
+			_ = json.NewEncoder(w).Encode(ai.AssistCVResponse{
+				CV: domain.CVContent{
+					FullName: "Linus T",
+					Title:    "Staff Go Engineer",
+					Summary:  "Systems and distributed Go engineer.",
+					Skills:   []string{"Go", "PostgreSQL", "Linux"},
+				},
+				SuggestedTitle: "Staff Go Master CV",
+				ChangesSummary: []string{"Generated complete CV from prompt."},
+				Provider:       "mock",
+			})
+		case "/internal/cv/generate-tailored":
+			_ = json.NewEncoder(w).Encode(ai.GenerateTailoredCVResponse{
+				CV: domain.CVContent{
+					FullName: "Linus T",
+					Title:    "Staff Go Engineer",
+					Summary:  "Tailored for Stripe payments reliability.",
+					Skills:   []string{"Go", "PostgreSQL"},
+				},
+				SuggestedTitle: "Staff Go Engineer @ Stripe",
+				TargetCompany:  "Stripe",
+				TargetRole:     "Staff Go Engineer",
+				MatchScore:     91,
+				MatchedSkills:  []string{"Go", "PostgreSQL"},
+				MissingSkills:  []string{"Ruby"},
+				KeyChanges:     []string{"Tailored summary for Stripe"},
+				Advice:         []string{"Quantify throughput"},
+				CoverPitch:     "Excited to join Stripe Payments.",
+				Provider:       "mock",
 			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -209,5 +256,52 @@ func TestCVBuilderAndAIWorkflows(t *testing.T) {
 	srv.Handler().ServeHTTP(tailorRec, tailorReq)
 	if tailorRec.Code != http.StatusOK {
 		t.Fatalf("tailor CV failed: %d %s", tailorRec.Code, tailorRec.Body.String())
+	}
+
+	// 5. AI Generate Master CV from prompt
+	genReq := httptest.NewRequest(http.MethodPost, "/api/v1/cvs/ai/generate", bytes.NewBufferString(`{"instruction":"Create a Staff Go & PostgreSQL backend CV from my background","use_profile":true}`))
+	genReq.AddCookie(sessionCookie)
+	genRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(genRec, genReq)
+	if genRec.Code != http.StatusCreated {
+		t.Fatalf("generate AI CV failed: %d %s", genRec.Code, genRec.Body.String())
+	}
+
+	// 6. AI Assist existing CV
+	assistReq := httptest.NewRequest(http.MethodPost, "/api/v1/cvs/"+createOut.CV.ID+"/ai/assist", bytes.NewBufferString(`{"instruction":"Polish my executive summary for distributed systems roles"}`))
+	assistReq.AddCookie(sessionCookie)
+	assistRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(assistRec, assistReq)
+	if assistRec.Code != http.StatusOK {
+		t.Fatalf("assist CV failed: %d %s", assistRec.Code, assistRec.Body.String())
+	}
+
+	// 7. Fetch Job Posting URL + Create Personalized Job-Tailored CV
+	fetchReq := httptest.NewRequest(http.MethodPost, "/api/v1/cvs/ai/fetch-job", bytes.NewBufferString(`{"url":"https://boards.greenhouse.io/stripe/jobs/123"}`))
+	fetchReq.AddCookie(sessionCookie)
+	fetchRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(fetchRec, fetchReq)
+	if fetchRec.Code != http.StatusOK {
+		t.Fatalf("fetch job failed: %d %s", fetchRec.Code, fetchRec.Body.String())
+	}
+
+	jobTailorReq := httptest.NewRequest(http.MethodPost, "/api/v1/cvs/"+createOut.CV.ID+"/ai/create-tailored", bytes.NewBufferString(`{"job_url":"https://boards.greenhouse.io/stripe/jobs/123","instructions":"Highlight Go payments reliability"}`))
+	jobTailorReq.AddCookie(sessionCookie)
+	jobTailorRec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(jobTailorRec, jobTailorReq)
+	if jobTailorRec.Code != http.StatusCreated {
+		t.Fatalf("create tailored CV failed: %d %s", jobTailorRec.Code, jobTailorRec.Body.String())
+	}
+	var tailoredOut struct {
+		CV domain.CV `json:"cv"`
+	}
+	if err := json.NewDecoder(jobTailorRec.Body).Decode(&tailoredOut); err != nil {
+		t.Fatalf("decode tailored CV: %v", err)
+	}
+	if tailoredOut.CV.ParentCVID == nil || *tailoredOut.CV.ParentCVID != createOut.CV.ID {
+		t.Fatalf("expected parent_cv_id=%s, got %+v", createOut.CV.ID, tailoredOut.CV.ParentCVID)
+	}
+	if tailoredOut.CV.TargetCompany != "Stripe" || tailoredOut.CV.MatchScore == nil || *tailoredOut.CV.MatchScore != 91 {
+		t.Fatalf("unexpected tailored CV metadata: %+v", tailoredOut.CV)
 	}
 }

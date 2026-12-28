@@ -87,6 +87,56 @@ type BootstrapCVResponse struct {
 	Provider string           `json:"provider"`
 }
 
+type FetchJobRequest struct {
+	URL string `json:"url"`
+}
+
+type FetchJobResponse struct {
+	OK             bool   `json:"ok"`
+	URL            string `json:"url"`
+	Company        string `json:"company"`
+	Role           string `json:"role"`
+	Description    string `json:"description"`
+	Source         string `json:"source"`
+	FallbackNeeded bool   `json:"fallback_needed"`
+	Reason         string `json:"reason"`
+}
+
+type AssistCVRequest struct {
+	Instruction    string            `json:"instruction"`
+	CurrentCV      *domain.CVContent `json:"current_cv,omitempty"`
+	ProfileContext string            `json:"profile_context,omitempty"`
+}
+
+type AssistCVResponse struct {
+	CV             domain.CVContent `json:"cv"`
+	SuggestedTitle string           `json:"suggested_title"`
+	ChangesSummary []string         `json:"changes_summary"`
+	Provider       string           `json:"provider"`
+}
+
+type GenerateTailoredCVRequest struct {
+	MasterCV       domain.CVContent `json:"master_cv"`
+	JobDescription string           `json:"job_description"`
+	TargetCompany  string           `json:"target_company,omitempty"`
+	TargetRole     string           `json:"target_role,omitempty"`
+	Instructions   string           `json:"instructions,omitempty"`
+}
+
+type GenerateTailoredCVResponse struct {
+	CV             domain.CVContent `json:"cv"`
+	SuggestedTitle string           `json:"suggested_title"`
+	TargetCompany  string           `json:"target_company"`
+	TargetRole     string           `json:"target_role"`
+	MatchScore     int              `json:"match_score"`
+	MatchedSkills  []string         `json:"matched_skills"`
+	MissingSkills  []string         `json:"missing_skills"`
+	KeyChanges     []string         `json:"key_changes"`
+	Advice         []string         `json:"advice"`
+	CoverPitch     string           `json:"cover_pitch"`
+	Provider       string           `json:"provider"`
+}
+
 type EmbedResponse struct {
 	Embeddings [][]float32 `json:"embeddings"`
 	Dimensions int         `json:"dimensions"`
@@ -114,7 +164,7 @@ func NewClient(baseURL, internalToken string) *Client {
 			Timeout: 5 * time.Second,
 		},
 		aiHTTPClient: &http.Client{
-			Timeout: 45 * time.Second,
+			Timeout: 65 * time.Second,
 		},
 	}
 }
@@ -169,6 +219,32 @@ func (c *Client) TailorCV(ctx context.Context, in TailorCVRequest) (*TailorCVRes
 func (c *Client) BootstrapCV(ctx context.Context, in BootstrapCVRequest) (*BootstrapCVResponse, error) {
 	var out BootstrapCVResponse
 	if err := c.postInternal(ctx, c.aiHTTPClient, "/internal/cv/bootstrap", in, &out); err != nil {
+		return nil, err
+	}
+	out.CV.Normalize()
+	return &out, nil
+}
+
+func (c *Client) FetchJob(ctx context.Context, rawURL string) (*FetchJobResponse, error) {
+	var out FetchJobResponse
+	if err := c.postInternal(ctx, c.aiHTTPClient, "/internal/cv/fetch-job", FetchJobRequest{URL: rawURL}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) AssistCV(ctx context.Context, in AssistCVRequest) (*AssistCVResponse, error) {
+	var out AssistCVResponse
+	if err := c.postInternal(ctx, c.aiHTTPClient, "/internal/cv/assist", in, &out); err != nil {
+		return nil, err
+	}
+	out.CV.Normalize()
+	return &out, nil
+}
+
+func (c *Client) GenerateTailoredCV(ctx context.Context, in GenerateTailoredCVRequest) (*GenerateTailoredCVResponse, error) {
+	var out GenerateTailoredCVResponse
+	if err := c.postInternal(ctx, c.aiHTTPClient, "/internal/cv/generate-tailored", in, &out); err != nil {
 		return nil, err
 	}
 	out.CV.Normalize()

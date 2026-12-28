@@ -132,11 +132,15 @@ func (s *Server) buildRouter() chi.Router {
 			r.Get("/", s.handleListMyCVs)
 			r.Post("/", s.handleCreateCV)
 			r.Post("/ai/bootstrap", s.handleBootstrapCV)
+			r.Post("/ai/fetch-job", s.handleFetchJobPosting)
+			r.Post("/ai/generate", s.handleGenerateCVWithAI)
 			r.Get("/{id}", s.handleGetMyCV)
 			r.Put("/{id}", s.handleUpdateCV)
 			r.Delete("/{id}", s.handleDeleteCV)
 			r.Post("/{id}/ai/enhance-bullet", s.handleEnhanceCVBullet)
 			r.Post("/{id}/ai/tailor", s.handleTailorCV)
+			r.Post("/{id}/ai/assist", s.handleAssistCV)
+			r.Post("/{id}/ai/create-tailored", s.handleCreateTailoredCV)
 		})
 
 		// Phase 3: Project Publishing & Interactive Feed

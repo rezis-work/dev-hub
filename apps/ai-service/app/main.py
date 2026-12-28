@@ -10,17 +10,30 @@ from pydantic import BaseModel, Field
 from app.config import Settings, get_settings
 from app.evals.run_evals import run_copilot_evals
 from app.graphs.copilot_agent import CopilotStreamRequest, stream_copilot_reply
-from app.graphs.cv_workflows import run_bootstrap_cv, run_enhance_bullet, run_tailor_cv
+from app.graphs.cv_workflows import (
+    run_assist_cv,
+    run_bootstrap_cv,
+    run_enhance_bullet,
+    run_generate_tailored_cv,
+    run_tailor_cv,
+)
 from app.graphs.smoke import smoke_graph
 from app.schemas.cv import (
+    AssistCVRequest,
+    AssistCVResponse,
     BootstrapCVRequest,
     BootstrapCVResponse,
     EnhanceBulletRequest,
     EnhanceBulletResponse,
+    FetchJobRequest,
+    FetchJobResponse,
+    GenerateTailoredCVRequest,
+    GenerateTailoredCVResponse,
     TailorCVRequest,
     TailorCVResponse,
 )
 from app.services.embeddings import EMBEDDING_DIM, cosine_similarity, embed_texts
+from app.services.job_fetcher import fetch_job_posting
 
 app = FastAPI(
     title="DevHub AI Service",
@@ -160,6 +173,39 @@ async def bootstrap_cv(
     settings: SettingsDep,
 ) -> BootstrapCVResponse:
     return await run_bootstrap_cv(payload, settings)
+
+
+@app.post(
+    "/internal/cv/fetch-job",
+    response_model=FetchJobResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def fetch_job_endpoint(payload: FetchJobRequest) -> FetchJobResponse:
+    return await fetch_job_posting(payload.url)
+
+
+@app.post(
+    "/internal/cv/assist",
+    response_model=AssistCVResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def assist_cv_endpoint(
+    payload: AssistCVRequest,
+    settings: SettingsDep,
+) -> AssistCVResponse:
+    return await run_assist_cv(payload, settings)
+
+
+@app.post(
+    "/internal/cv/generate-tailored",
+    response_model=GenerateTailoredCVResponse,
+    dependencies=[Depends(verify_internal_token)],
+)
+async def generate_tailored_cv_endpoint(
+    payload: GenerateTailoredCVRequest,
+    settings: SettingsDep,
+) -> GenerateTailoredCVResponse:
+    return await run_generate_tailored_cv(payload, settings)
 
 
 @app.post(

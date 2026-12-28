@@ -2,25 +2,35 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import CVPreview from '$lib/components/CVPreview.svelte';
+	import TailorJobModal from '$lib/components/TailorJobModal.svelte';
 	import type {
+		AssistCVResponse,
 		CVContent,
 		CVTemplate,
 		EnhanceBulletResponse,
+		FetchJobResponse,
 		TailorCVResponse
 	} from '$lib/types';
 	import {
+		AlertTriangle,
 		ArrowLeft,
+		Briefcase,
 		Check,
+		Copy,
 		ExternalLink,
 		Eye,
 		Globe,
+		Link2,
+		Loader2,
 		Lock,
 		Plus,
 		Printer,
+		RotateCcw,
 		Save,
 		Sparkles,
 		Target,
 		Trash2,
+		Wand2,
 		X
 	} from '@lucide/svelte';
 
@@ -58,8 +68,31 @@
 
 	let targetRole = $state('');
 	let jobDescription = $state('');
+	let tailorUrl = $state('');
+	let fetchingTailorUrl = $state(false);
+	let tailorUrlNote = $state<string | null>(null);
 	let tailoring = $state(false);
 	let tailorResult = $state<TailorCVResponse | null>(null);
+
+	let assistPrompt = $state('');
+	let assisting = $state(false);
+	let assistChanges = $state<string[]>([]);
+	let undoSnapshot = $state<CVContent | null>(null);
+
+	let jobModalOpen = $state(false);
+	let showJobReport = $state(true);
+	let copiedPitch = $state(false);
+
+	const isJobTailored = $derived(
+		Boolean(data.cv.parent_cv_id || data.cv.target_company || data.cv.target_role)
+	);
+
+	const assistQuickActions = [
+		'Fill missing summary & skills from my DevHub profile and projects',
+		'Quantify my experience bullets using the Google XYZ impact formula',
+		'Tighten wording so the entire CV reads crisp and senior-level',
+		'Reorganize skills with my strongest backend & AI stack first'
+	];
 
 	$effect(() => {
 		const initial = data.cv;
@@ -68,6 +101,11 @@
 		isPublic = initial.is_public;
 		shareSlug = initial.share_slug;
 		content = structuredClone(initial.content);
+		targetRole = initial.target_role ?? '';
+		jobDescription = initial.job_description ?? '';
+		tailorUrl = initial.job_url ?? '';
+		assistChanges = [];
+		undoSnapshot = null;
 	});
 
 	async function saveCV(note = '') {
@@ -247,6 +285,85 @@
 		}
 	}
 
+	async function runAssistCV(customInstruction?: string) {
+		const instruction = (customInstruction ?? assistPrompt).trim();
+		if (instruction.length < 10) {
+			errorToast = 'Tell the AI what to fill in, add, or rewrite (at least 10 characters).';
+			return;
+		}
+		assisting = true;
+		errorToast = null;
+		try {
+			const res = await fetch(`/api/cvs/${data.cv.id}/ai/assist`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ instruction, content })
+			});
+			const body = (await res.json()) as AssistCVResponse & { error?: string };
+			if (!res.ok || !body.content) {
+				errorToast = body.error ?? 'AI CV assistant failed';
+				return;
+			}
+			undoSnapshot = structuredClone($state.snapshot(content));
+			content = body.content;
+			assistChanges = body.changes_summary ?? ['Updated CV based on your instruction.'];
+			assistPrompt = '';
+			savedToast = 'AI updated CV — click Save to persist';
+		} catch (err) {
+			errorToast = err instanceof Error ? err.message : 'AI service unreachable';
+		} finally {
+			assisting = false;
+		}
+	}
+
+	function undoAssist() {
+		if (!undoSnapshot) return;
+		content = undoSnapshot;
+		undoSnapshot = null;
+		assistChanges = [];
+		savedToast = 'Reverted AI changes';
+	}
+
+	async function fetchTailorTabUrl() {
+		const url = tailorUrl.trim();
+		if (!url) return;
+		fetchingTailorUrl = true;
+		tailorUrlNote = null;
+		errorToast = null;
+		try {
+			const res = await fetch('/api/cvs/ai/fetch-job', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ url })
+			});
+			const body = (await res.json()) as FetchJobResponse & { error?: string };
+			if (body.ok && body.description) {
+				jobDescription = body.description;
+				if (body.role && !targetRole.trim()) targetRole = body.role;
+				tailorUrlNote = `Imported job posting (${body.description.length.toLocaleString()} chars).`;
+			} else {
+				tailorUrlNote =
+					body.reason ||
+					body.error ||
+					"Couldn't read that URL directly — paste the job description below instead!";
+			}
+		} catch {
+			tailorUrlNote = 'Could not fetch URL — paste the job description below instead!';
+		} finally {
+			fetchingTailorUrl = false;
+		}
+	}
+
+	async function copyCoverPitch(text: string) {
+		try {
+			await navigator.clipboard.writeText(text);
+			copiedPitch = true;
+			setTimeout(() => (copiedPitch = false), 1800);
+		} catch {
+			// Ignore clipboard errors
+		}
+	}
+
 	function applyTailoredSummary() {
 		if (!tailorResult?.tailored_summary) return;
 		content.summary = tailorResult.tailored_summary;
@@ -330,13 +447,21 @@
 			{/if}
 		</div>
 
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			{#if savedToast}
 				<span role="status" aria-live="polite" class="inline-flex items-center gap-1 font-mono text-xs text-emerald-400">
 					<Check class="h-3.5 w-3.5" aria-hidden="true" />
 					{savedToast}
 				</span>
 			{/if}
+			<button
+				type="button"
+				onclick={() => (jobModalOpen = true)}
+				class="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+			>
+				<Target class="h-3.5 w-3.5" aria-hidden="true" />
+				<span>Tailor for Job</span>
+			</button>
 			<button
 				type="button"
 				onclick={() => saveCV()}
@@ -373,6 +498,121 @@
 		>
 			{errorToast}
 		</div>
+	{/if}
+
+	<!-- Job-Tailored Intelligence Banner (when viewing a per-job personalized CV) -->
+	{#if isJobTailored}
+		<section class="no-print mb-5 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/35 via-zinc-950/90 to-zinc-950 p-4 sm:p-5">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div class="flex flex-wrap items-center gap-2.5">
+					<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+						<Briefcase class="h-3 w-3" aria-hidden="true" />
+						{data.cv.target_role || 'Tailored Role'}{data.cv.target_company ? ` @ ${data.cv.target_company}` : ''}
+					</span>
+					{#if data.cv.match_score !== null && data.cv.match_score !== undefined}
+						<span class="rounded-full border border-emerald-400/40 bg-zinc-900 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300 tabular-nums">
+							{data.cv.match_score}% ATS Match
+						</span>
+					{/if}
+					{#if data.cv.parent_cv_id}
+						<a
+							href={`/cv/${data.cv.parent_cv_id}`}
+							class="text-xs font-medium text-zinc-400 underline-offset-4 transition hover:text-zinc-100 hover:underline"
+						>
+							Open Master CV
+						</a>
+					{/if}
+					{#if data.cv.job_url}
+						<a
+							href={data.cv.job_url}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex items-center gap-1 text-xs font-medium text-sky-400 transition hover:text-sky-300"
+						>
+							Original Job Post
+							<ExternalLink class="h-3 w-3" aria-hidden="true" />
+						</a>
+					{/if}
+				</div>
+
+				{#if data.cv.tailor_summary}
+					<button
+						type="button"
+						onclick={() => (showJobReport = !showJobReport)}
+						class="rounded-lg border border-white/10 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/20 hover:text-zinc-100"
+					>
+						{showJobReport ? 'Hide Match Brief' : 'Show Match Brief'}
+					</button>
+				{/if}
+			</div>
+
+			{#if data.cv.tailor_summary && showJobReport}
+				<div class="mt-4 grid gap-3 border-t border-white/[0.07] pt-4 lg:grid-cols-3">
+					<div class="space-y-2 rounded-xl border border-white/[0.07] bg-zinc-950/80 p-3.5">
+						<p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+							Keyword Coverage
+						</p>
+						{#if data.cv.tailor_summary.matched_skills && data.cv.tailor_summary.matched_skills.length > 0}
+							<div class="flex flex-wrap gap-1">
+								{#each data.cv.tailor_summary.matched_skills as sk}
+									<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+										{sk}
+									</span>
+								{/each}
+							</div>
+						{/if}
+						{#if data.cv.tailor_summary.missing_skills && data.cv.tailor_summary.missing_skills.length > 0}
+							<div class="flex flex-wrap gap-1 pt-1">
+								{#each data.cv.tailor_summary.missing_skills as sk}
+									<span class="rounded bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+										Gap: {sk}
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+
+					{#if data.cv.tailor_summary.key_changes && data.cv.tailor_summary.key_changes.length > 0}
+						<div class="rounded-xl border border-white/[0.07] bg-zinc-950/80 p-3.5">
+							<p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-400">
+								What AI Personalized
+							</p>
+							<ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-zinc-300">
+								{#each data.cv.tailor_summary.key_changes as ch}
+									<li>{ch}</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+
+					{#if data.cv.tailor_summary.cover_pitch}
+						<div class="rounded-xl border border-white/[0.07] bg-zinc-950/80 p-3.5">
+							<div class="flex items-center justify-between gap-2">
+								<p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-300">
+									Application Pitch
+								</p>
+								<button
+									type="button"
+									onclick={() => copyCoverPitch(data.cv.tailor_summary?.cover_pitch ?? '')}
+									class="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300"
+								>
+									{#if copiedPitch}
+										<Check class="h-3 w-3 text-emerald-400" aria-hidden="true" />
+										Copied
+									{:else}
+										<Copy class="h-3 w-3" aria-hidden="true" />
+										Copy
+									{/if}
+								</button>
+							</div>
+							<p class="mt-2 text-xs leading-relaxed text-zinc-300">
+								{data.cv.tailor_summary.cover_pitch}
+							</p>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</section>
 	{/if}
 
 	<!-- Mobile 3-Tab Switcher (Editor / AI Tailor / Live Preview) -->
@@ -439,6 +679,83 @@
 			</div>
 
 			{#if activeTab !== 'tailor'}
+				<!-- Tell AI to Fill / Edit This CV -->
+				<section class="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-4 sm:p-5">
+					<div class="flex items-center justify-between gap-2">
+						<div class="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+							<Wand2 class="h-4 w-4" aria-hidden="true" />
+							<span>Tell AI to Fill or Update This CV</span>
+						</div>
+						{#if undoSnapshot}
+							<button
+								type="button"
+								onclick={undoAssist}
+								class="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/12 px-2.5 py-1 text-[11px] font-medium text-amber-200 transition hover:bg-amber-500/20"
+							>
+								<RotateCcw class="h-3 w-3" aria-hidden="true" />
+								Undo AI Edit
+							</button>
+						{/if}
+					</div>
+
+					<div class="mt-2.5 flex flex-col gap-2 sm:flex-row">
+						<input
+							type="text"
+							bind:value={assistPrompt}
+							onkeydown={(e) => {
+								if (e.key === 'Enter' && !e.shiftKey) {
+									e.preventDefault();
+									void runAssistCV();
+								}
+							}}
+							placeholder="e.g. Add my role at Acme (2023-Present) building Go APIs, or quantify all bullets..."
+							aria-label="Tell AI how to update this CV"
+							class="field-input flex-1 text-xs"
+						/>
+						<button
+							type="button"
+							disabled={assisting}
+							onclick={() => runAssistCV()}
+							class="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+						>
+							{#if assisting}
+								<Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+								<span>Updating…</span>
+							{:else}
+								<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+								<span>Apply with AI</span>
+							{/if}
+						</button>
+					</div>
+
+					<div class="mt-2.5 flex flex-wrap gap-1.5">
+						{#each assistQuickActions as q}
+							<button
+								type="button"
+								disabled={assisting}
+								onclick={() => runAssistCV(q)}
+								class="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-zinc-950/80 px-2.5 py-1 text-[10px] font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-200 disabled:opacity-50"
+							>
+								<Sparkles class="h-2.5 w-2.5 text-emerald-400" aria-hidden="true" />
+								<span>{q}</span>
+							</button>
+						{/each}
+					</div>
+
+					{#if assistChanges.length > 0}
+						<div class="mt-3 rounded-xl border border-emerald-500/30 bg-zinc-950/85 p-3">
+							<p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+								AI Applied Changes (remember to click Save)
+							</p>
+							<ul class="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-zinc-300">
+								{#each assistChanges as ch}
+									<li>{ch}</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				</section>
+
 				<!-- Basics -->
 				<section class="surface-card space-y-3 p-5">
 					<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
@@ -717,15 +1034,63 @@
 			{:else}
 				<!-- LangGraph JD Tailoring Panel -->
 				<section class="surface-card space-y-4 p-5 sm:p-6">
-					<div>
-						<h2 class="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-							<Target class="h-4 w-4 text-emerald-400" aria-hidden="true" />
-							<span>LangGraph Job Description Tailor</span>
-						</h2>
-						<p class="mt-1 text-xs leading-relaxed text-zinc-400">
-							Paste a target role and job description. LangGraph scores your CV against engineering signals and proposes one-click tailored upgrades.
-						</p>
+					<div class="flex flex-wrap items-start justify-between gap-2">
+						<div>
+							<h2 class="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+								<Target class="h-4 w-4 text-emerald-400" aria-hidden="true" />
+								<span>LangGraph Job Description Tailor</span>
+							</h2>
+							<p class="mt-1 text-xs leading-relaxed text-zinc-400">
+								Drop a job URL or paste the JD to analyze gaps in-place, or spawn a dedicated personalized copy for this job.
+							</p>
+						</div>
+						<button
+							type="button"
+							onclick={() => (jobModalOpen = true)}
+							class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+						>
+							<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+							Save as Dedicated Job CV
+						</button>
 					</div>
+
+					<!-- Optional URL Fetcher inside Tailor tab -->
+					<div class="flex flex-col gap-2 sm:flex-row">
+						<div class="relative flex-1">
+							<Link2
+								class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
+								aria-hidden="true"
+							/>
+							<input
+								type="url"
+								bind:value={tailorUrl}
+								aria-label="Job posting URL"
+								placeholder="Drop a job posting URL (optional)..."
+								class="field-input pl-9 text-xs"
+							/>
+						</div>
+						<button
+							type="button"
+							disabled={fetchingTailorUrl || !tailorUrl.trim()}
+							onclick={fetchTailorTabUrl}
+							class="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-zinc-900 px-3.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-200 disabled:opacity-50"
+						>
+							{#if fetchingTailorUrl}
+								<Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+								<span>Fetching…</span>
+							{:else}
+								<Globe class="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+								<span>Fetch URL</span>
+							{/if}
+						</button>
+					</div>
+
+					{#if tailorUrlNote}
+						<p class="flex items-center gap-1.5 text-[11px] text-amber-200">
+							<AlertTriangle class="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+							<span>{tailorUrlNote}</span>
+						</p>
+					{/if}
 
 					<input
 						type="text"
@@ -861,3 +1226,9 @@
 		</div>
 	</div>
 </div>
+
+<TailorJobModal
+	bind:open={jobModalOpen}
+	masterCVs={[data.cv]}
+	initialMasterId={data.cv.id}
+/>

@@ -67,17 +67,32 @@ func (c *CVContent) Normalize() {
 	}
 }
 
+type CVTailorSummary struct {
+	MatchedSkills []string `json:"matched_skills,omitempty"`
+	MissingSkills []string `json:"missing_skills,omitempty"`
+	KeyChanges    []string `json:"key_changes,omitempty"`
+	Advice        []string `json:"advice,omitempty"`
+	CoverPitch    string   `json:"cover_pitch,omitempty"`
+}
+
 type CV struct {
-	ID             string    `json:"id"`
-	UserID         string    `json:"user_id"`
-	AuthorUsername string    `json:"author_username,omitempty"`
-	Title          string    `json:"title"`
-	ShareSlug      string    `json:"share_slug"`
-	Template       string    `json:"template"`
-	IsPublic       bool      `json:"is_public"`
-	Content        CVContent `json:"content"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             string           `json:"id"`
+	UserID         string           `json:"user_id"`
+	AuthorUsername string           `json:"author_username,omitempty"`
+	ParentCVID     *string          `json:"parent_cv_id,omitempty"`
+	Title          string           `json:"title"`
+	ShareSlug      string           `json:"share_slug"`
+	Template       string           `json:"template"`
+	IsPublic       bool             `json:"is_public"`
+	TargetCompany  string           `json:"target_company,omitempty"`
+	TargetRole     string           `json:"target_role,omitempty"`
+	JobURL         string           `json:"job_url,omitempty"`
+	JobDescription string           `json:"job_description,omitempty"`
+	MatchScore     *int             `json:"match_score,omitempty"`
+	TailorSummary  *CVTailorSummary `json:"tailor_summary,omitempty"`
+	Content        CVContent        `json:"content"`
+	CreatedAt      time.Time        `json:"created_at"`
+	UpdatedAt      time.Time        `json:"updated_at"`
 }
 
 func IsValidCVTemplate(t string) bool {

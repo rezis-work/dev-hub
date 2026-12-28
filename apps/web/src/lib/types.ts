@@ -132,17 +132,50 @@ export interface CVContent {
 	education: CVEducation[];
 }
 
+export interface CVTailorSummary {
+	matched_skills?: string[];
+	missing_skills?: string[];
+	key_changes?: string[];
+	advice?: string[];
+	cover_pitch?: string;
+}
+
 export interface CV {
 	id: string;
 	user_id: string;
 	author_username?: string;
+	parent_cv_id?: string | null;
 	title: string;
 	share_slug: string;
 	template: CVTemplate;
 	is_public: boolean;
+	target_company?: string;
+	target_role?: string;
+	job_url?: string;
+	job_description?: string;
+	match_score?: number | null;
+	tailor_summary?: CVTailorSummary | null;
 	content: CVContent;
 	created_at: string;
 	updated_at: string;
+}
+
+export interface FetchJobResponse {
+	ok: boolean;
+	url: string;
+	company: string;
+	role: string;
+	description: string;
+	source: string;
+	fallback_needed: boolean;
+	reason: string;
+}
+
+export interface AssistCVResponse {
+	content: CVContent;
+	suggested_title: string;
+	changes_summary: string[];
+	provider: string;
 }
 
 export interface BulletVariant {

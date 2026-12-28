@@ -93,3 +93,53 @@ class BootstrapCVResponse(BaseModel):
     cv: CVContent
     notes: str
     provider: str
+
+
+class FetchJobRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=2048)
+
+
+class FetchJobResponse(BaseModel):
+    ok: bool
+    url: str
+    company: str = ""
+    role: str = ""
+    description: str = ""
+    source: str = ""
+    fallback_needed: bool = False
+    reason: str = ""
+
+
+class AssistCVRequest(BaseModel):
+    instruction: str = Field(min_length=10, max_length=8000)
+    current_cv: CVContent | None = None
+    profile_context: str = Field(default="", max_length=6000)
+
+
+class AssistCVResponse(BaseModel):
+    cv: CVContent
+    suggested_title: str = ""
+    changes_summary: list[str] = Field(default_factory=list)
+    provider: str
+
+
+class GenerateTailoredCVRequest(BaseModel):
+    master_cv: CVContent
+    job_description: str = Field(min_length=20, max_length=12000)
+    target_company: str = Field(default="", max_length=120)
+    target_role: str = Field(default="", max_length=140)
+    instructions: str = Field(default="", max_length=2000)
+
+
+class GenerateTailoredCVResponse(BaseModel):
+    cv: CVContent
+    suggested_title: str
+    target_company: str
+    target_role: str
+    match_score: int = Field(ge=0, le=100)
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    key_changes: list[str] = Field(default_factory=list)
+    advice: list[str] = Field(default_factory=list)
+    cover_pitch: str = ""
+    provider: str

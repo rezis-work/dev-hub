@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 from app.config import Settings
 from app.providers import get_chat_model
 from app.schemas.cv import (
+    AssistCVRequest,
+    AssistCVResponse,
     BootstrapCVRequest,
     BootstrapCVResponse,
     BulletVariant,
@@ -19,6 +21,8 @@ from app.schemas.cv import (
     CVProject,
     EnhanceBulletRequest,
     EnhanceBulletResponse,
+    GenerateTailoredCVRequest,
+    GenerateTailoredCVResponse,
     TailorBulletSuggestion,
     TailorCVRequest,
     TailorCVResponse,
@@ -488,5 +492,385 @@ async def run_bootstrap_cv(req: BootstrapCVRequest, settings: Settings) -> Boots
     return BootstrapCVResponse(
         cv=result["cv"],
         notes=result["notes"],
+        provider=result["provider"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# 4. LangGraph Workflow: Conversational AI CV Creator / Editor ("Tell AI")
+# ---------------------------------------------------------------------------
+
+
+class _AssistCVLLMOutput(BaseModel):
+    cv: CVContent
+    suggested_title: str = Field(description="Short crisp title for this CV, e.g. 'Senior Backend Engineer CV'")
+    changes_summary: list[str] = Field(
+        min_length=1,
+        max_length=5,
+        description="Bullet summary of what was created or improved.",
+    )
+
+
+class AssistCVState(TypedDict):
+    instruction: str
+    current_cv: CVContent | None
+    profile_context: str
+    mode: str
+    output: _AssistCVLLMOutput | None
+    provider: str
+
+
+def _classify_assist_mode(state: AssistCVState) -> dict:
+    has_existing = state["current_cv"] is not None and bool(
+        state["current_cv"].experience
+        or state["current_cv"].summary.strip()
+        or state["current_cv"].skills
+    )
+    return {"mode": "edit" if has_existing else "create"}
+
+
+def _ensure_cv_ids(cv: CVContent) -> CVContent:
+    for i, exp in enumerate(cv.experience, start=1):
+        if not exp.id:
+            exp.id = f"exp-{i}"
+    for i, proj in enumerate(cv.projects, start=1):
+        if not proj.id:
+            proj.id = f"proj-{i}"
+    for i, edu in enumerate(cv.education, start=1):
+        if not edu.id:
+            edu.id = f"edu-{i}"
+    return cv
+
+
+def _make_assist_graph(settings: Settings):
+    async def synthesize_node(state: AssistCVState) -> dict:
+        provider = settings.resolved_provider()
+        if provider == "mock":
+            return {"output": _mock_assist_cv(state), "provider": "mock"}
+
+        llm = get_chat_model(settings).with_structured_output(_AssistCVLLMOutput)
+        sys_prompt = (
+            "You are an elite technical resume writer and staff engineer career coach. "
+            "Given the user's natural-language instructions, optional DevHub profile/projects context, "
+            "and optional existing CV JSON, output an ATS-ready structured CVContent JSON.\n"
+            "Rules:\n"
+            "1. Never invent fake employers, fake degrees, or fabricated metrics. If metrics are missing, "
+            "write crisp, strong action-oriented engineering bullets (or use clear placeholders like [X%] only when explicitly helpful).\n"
+            "2. When editing an existing CV, preserve all existing truthful sections unless the user asked to modify/remove them.\n"
+            "3. Deduplicate skills and put the strongest core technologies first.\n"
+            "4. Keep the executive summary 2–3 tight sentences focused on impact, stack, and domain.\n"
+            "5. Ensure every experience, project, and education item has a stable string id."
+        )
+        parts = [f"Mode: {state['mode']}"]
+        if state["profile_context"]:
+            parts.append(f"DevHub Profile & Shipped Projects Context:\n{state['profile_context']}")
+        if state["current_cv"] is not None:
+            parts.append(f"Current CV JSON:\n{state['current_cv'].model_dump_json(indent=2)}")
+        parts.append(f"User Instruction:\n{state['instruction']}")
+
+        try:
+            out: _AssistCVLLMOutput = await llm.ainvoke(
+                [SystemMessage(content=sys_prompt), HumanMessage(content="\n\n".join(parts))]
+            )
+            out.cv = _ensure_cv_ids(out.cv)
+            return {"output": out, "provider": provider}
+        except Exception:
+            if settings.ai_fallback_to_mock:
+                return {"output": _mock_assist_cv(state), "provider": "mock"}
+            raise
+
+    g = StateGraph(AssistCVState)
+    g.add_node("classify", _classify_assist_mode)
+    g.add_node("synthesize", synthesize_node)
+    g.add_edge(START, "classify")
+    g.add_edge("classify", "synthesize")
+    g.add_edge("synthesize", END)
+    return g.compile()
+
+
+def _mock_assist_cv(state: AssistCVState) -> _AssistCVLLMOutput:
+    combined = f"{state['instruction']}\n{state['profile_context']}"
+    detected_skills = [
+        kw
+        for kw in KNOWN_TECH_KEYWORDS
+        if re.search(rf"\b{re.escape(kw.lower())}\b", combined.lower())
+    ]
+
+    if state["current_cv"] is not None:
+        base = state["current_cv"].model_copy(deep=True)
+    else:
+        boot = _mock_bootstrap_cv(combined)["cv"]
+        base = boot
+
+    # Merge detected skills without duplicates
+    seen = {s.lower() for s in base.skills}
+    for sk in detected_skills:
+        if sk.lower() not in seen:
+            base.skills.append(sk)
+            seen.add(sk.lower())
+
+    changes: list[str] = []
+    if state["mode"] == "create":
+        if not base.summary:
+            top = ", ".join(base.skills[:5]) or "full-stack systems"
+            base.summary = (
+                f"Product-minded engineer specializing in {top}, delivering reliable architecture, "
+                "clean APIs, and measurable customer impact."
+            )
+        changes.append("Generated structured CV from your natural-language description and DevHub context.")
+        if detected_skills:
+            changes.append(f"Extracted {len(detected_skills)} core skills ({', '.join(detected_skills[:4])}).")
+    else:
+        inst = state["instruction"].strip()
+        if not base.summary or "summary" in inst.lower():
+            top = ", ".join(base.skills[:5]) or "modern web & backend systems"
+            base.summary = (
+                f"{base.title or 'Software Engineer'} with deep hands-on expertise in {top}. "
+                f"Focused on {inst[:140].rstrip('.')}."
+            )
+            changes.append("Refined executive summary to reflect your instruction.")
+        if detected_skills:
+            changes.append(f"Synced relevant skills ({', '.join(detected_skills[:4])}).")
+        if base.experience and ("quantif" in inst.lower() or "bullet" in inst.lower() or "polish" in inst.lower()):
+            exp0 = base.experience[0]
+            if exp0.highlights:
+                exp0.highlights[0] = (
+                    f"{exp0.highlights[0].rstrip('.')} — engineered for high reliability and measurable production throughput."
+                )
+                changes.append(f"Strengthened impact phrasing on {exp0.company or 'top experience'}.")
+        if not changes:
+            changes.append("Updated CV structure and phrasing based on your AI instruction.")
+
+    base = _ensure_cv_ids(base)
+    suggested_title = f"{base.title or 'Software Engineer'} CV"
+    return _AssistCVLLMOutput(
+        cv=base,
+        suggested_title=suggested_title[:100],
+        changes_summary=changes,
+    )
+
+
+async def run_assist_cv(req: AssistCVRequest, settings: Settings) -> AssistCVResponse:
+    graph = _make_assist_graph(settings)
+    result = await graph.ainvoke(
+        {
+            "instruction": req.instruction,
+            "current_cv": req.current_cv,
+            "profile_context": req.profile_context,
+            "mode": "create",
+            "output": None,
+            "provider": settings.resolved_provider(),
+        }
+    )
+    out: _AssistCVLLMOutput = result["output"]
+    return AssistCVResponse(
+        cv=out.cv,
+        suggested_title=out.suggested_title,
+        changes_summary=out.changes_summary,
+        provider=result["provider"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# 5. LangGraph Workflow: Full Personalized Per-Job CV Synthesizer
+# ---------------------------------------------------------------------------
+
+
+class _GeneratedTailoredLLMOutput(BaseModel):
+    cv: CVContent
+    suggested_title: str = Field(description="Short title like 'Senior Go Engineer @ Stripe'")
+    target_company: str = Field(description="Detected or provided company name")
+    target_role: str = Field(description="Detected or provided role title")
+    match_score: int = Field(ge=0, le=100, description="Honest ATS match score after tailoring")
+    matched_skills: list[str]
+    missing_skills: list[str]
+    key_changes: list[str] = Field(min_length=2, max_length=6)
+    advice: list[str] = Field(min_length=1, max_length=4)
+    cover_pitch: str = Field(description="Crisp 2-3 sentence tailored opener for the application or recruiter DM")
+
+
+class GenerateTailoredState(TypedDict):
+    master_cv: CVContent
+    job_description: str
+    target_company: str
+    target_role: str
+    instructions: str
+    jd_keywords: list[str]
+    cv_keywords: list[str]
+    output: _GeneratedTailoredLLMOutput | None
+    provider: str
+
+
+def _extract_job_signals_node(state: GenerateTailoredState) -> dict:
+    jd_lower = state["job_description"].lower()
+    jd_kw = [kw for kw in KNOWN_TECH_KEYWORDS if re.search(rf"\b{re.escape(kw.lower())}\b", jd_lower)]
+    cv_blob = " ".join(
+        [
+            state["master_cv"].title,
+            state["master_cv"].summary,
+            " ".join(state["master_cv"].skills),
+            " ".join(
+                " ".join([e.role, e.company, *e.highlights]) for e in state["master_cv"].experience
+            ),
+            " ".join(
+                " ".join([p.name, p.description, *p.tech]) for p in state["master_cv"].projects
+            ),
+        ]
+    ).lower()
+    cv_kw = [kw for kw in KNOWN_TECH_KEYWORDS if re.search(rf"\b{re.escape(kw.lower())}\b", cv_blob)]
+    return {"jd_keywords": jd_kw, "cv_keywords": cv_kw}
+
+
+def _make_generate_tailored_graph(settings: Settings):
+    async def synthesize_tailored_node(state: GenerateTailoredState) -> dict:
+        provider = settings.resolved_provider()
+        if provider == "mock":
+            return {"output": _mock_generate_tailored(state), "provider": "mock"}
+
+        llm = get_chat_model(settings).with_structured_output(_GeneratedTailoredLLMOutput)
+        sys_prompt = (
+            "You are a principal software engineer and technical recruiter creating a personalized, "
+            "ATS-optimized CV for a specific job posting from the candidate's Master CV.\n"
+            "Strict truthfulness & quality rules:\n"
+            "1. NEVER fabricate employers, job titles, degrees, dates, or fake metrics.\n"
+            "2. Rewrite the candidate's headline/title and executive summary specifically for this role & company.\n"
+            "3. Reorder the candidate's skills so skills matching the job description appear first (keep only truthful skills from their Master CV).\n"
+            "4. Rewrite and reorder existing experience bullets using the XYZ impact formula to spotlight the exact responsibilities, technologies, and outcomes this job cares about.\n"
+            "5. Reorder projects so the most job-relevant projects appear first.\n"
+            "6. Extract the exact target_company and target_role from the JD if not explicitly given.\n"
+            "7. Provide an honest match_score (0-100), matched_skills, missing_skills, key_changes (what you tailored), concise advice, and a sharp 2-3 sentence cover_pitch."
+        )
+        user_prompt = (
+            f"Target Company (hint): {state['target_company'] or 'Extract from JD'}\n"
+            f"Target Role (hint): {state['target_role'] or 'Extract from JD'}\n"
+            f"Extra Candidate Steering Instructions: {state['instructions'] or 'None'}\n"
+            f"Detected JD Keywords: {state['jd_keywords']}\n"
+            f"Detected Master CV Keywords: {state['cv_keywords']}\n\n"
+            f"Job Description:\n{state['job_description']}\n\n"
+            f"Master CV JSON:\n{state['master_cv'].model_dump_json(indent=2)}"
+        )
+        try:
+            out: _GeneratedTailoredLLMOutput = await llm.ainvoke(
+                [SystemMessage(content=sys_prompt), HumanMessage(content=user_prompt)]
+            )
+            out.cv = _ensure_cv_ids(out.cv)
+            return {"output": out, "provider": provider}
+        except Exception:
+            if settings.ai_fallback_to_mock:
+                return {"output": _mock_generate_tailored(state), "provider": "mock"}
+            raise
+
+    g = StateGraph(GenerateTailoredState)
+    g.add_node("extract_signals", _extract_job_signals_node)
+    g.add_node("synthesize", synthesize_tailored_node)
+    g.add_edge(START, "extract_signals")
+    g.add_edge("extract_signals", "synthesize")
+    g.add_edge("synthesize", END)
+    return g.compile()
+
+
+def _mock_generate_tailored(state: GenerateTailoredState) -> _GeneratedTailoredLLMOutput:
+    jd_kw = state["jd_keywords"] or ["System Design", "APIs", "Testing"]
+    cv_set = {k.lower() for k in state["cv_keywords"]}
+    matched = [k for k in jd_kw if k.lower() in cv_set]
+    missing = [k for k in jd_kw if k.lower() not in cv_set]
+
+    ratio = len(matched) / max(len(jd_kw), 1)
+    score = max(48, min(96, int(52 + ratio * 44)))
+
+    role = state["target_role"].strip() or state["master_cv"].title or "Software Engineer"
+    company = state["target_company"].strip() or "Target Company"
+
+    tailored = state["master_cv"].model_copy(deep=True)
+    tailored.title = role
+
+    # Prioritize matched skills first
+    matched_lower = {m.lower() for m in matched}
+    prioritized_skills = [s for s in tailored.skills if s.lower() in matched_lower]
+    other_skills = [s for s in tailored.skills if s.lower() not in matched_lower]
+    tailored.skills = prioritized_skills + other_skills
+
+    focus_stack = ", ".join((matched or tailored.skills)[:4]) or "production software systems"
+    tailored.summary = (
+        f"{role} targeting {company}, bringing hands-on depth across {focus_stack}. "
+        "Proven track record owning end-to-end architecture, shipping high-reliability systems, "
+        "and partnering tightly with product and engineering teams."
+    )
+
+    if tailored.experience and tailored.experience[0].highlights:
+        lead_kw = matched[0] if matched else jd_kw[0]
+        tailored.experience[0].highlights[0] = (
+            f"{tailored.experience[0].highlights[0].rstrip('.')} — directly aligned with {company}'s {lead_kw} priorities."
+        )
+
+    tailored = _ensure_cv_ids(tailored)
+    suggested_title = f"{role} @ {company}" if company and company != "Target Company" else f"{role} (Tailored)"
+
+    key_changes = [
+        f"Aligned CV headline and executive summary to {role} at {company}.",
+        f"Reordered skills to put {len(prioritized_skills)} JD-matched technologies at the top.",
+        "Tailored top experience highlight to emphasize role-relevant architecture and impact.",
+    ]
+    if state["instructions"].strip():
+        key_changes.append("Incorporated your custom focus instructions.")
+
+    advice = [
+        f"Prepare concrete metrics around {', '.join(matched[:3])} for technical screens."
+        if matched
+        else "Highlight specific production metrics in your top two experience bullets.",
+        f"Be ready to address adjacent experience for {', '.join(missing[:3])} if asked."
+        if missing
+        else "Strong keyword coverage across the entire job description.",
+    ]
+
+    cover_pitch = (
+        f"Hi {company} team — I'm excited to apply for the {role} position. "
+        f"My background shipping production systems with {focus_stack} maps closely to your roadmap, "
+        "and I'd love to share how I've driven measurable engineering velocity and reliability."
+    )
+
+    return _GeneratedTailoredLLMOutput(
+        cv=tailored,
+        suggested_title=suggested_title[:115],
+        target_company=company,
+        target_role=role,
+        match_score=score,
+        matched_skills=matched,
+        missing_skills=missing,
+        key_changes=key_changes,
+        advice=advice,
+        cover_pitch=cover_pitch,
+    )
+
+
+async def run_generate_tailored_cv(
+    req: GenerateTailoredCVRequest, settings: Settings
+) -> GenerateTailoredCVResponse:
+    graph = _make_generate_tailored_graph(settings)
+    result = await graph.ainvoke(
+        {
+            "master_cv": req.master_cv,
+            "job_description": req.job_description,
+            "target_company": req.target_company,
+            "target_role": req.target_role,
+            "instructions": req.instructions,
+            "jd_keywords": [],
+            "cv_keywords": [],
+            "output": None,
+            "provider": settings.resolved_provider(),
+        }
+    )
+    out: _GeneratedTailoredLLMOutput = result["output"]
+    return GenerateTailoredCVResponse(
+        cv=out.cv,
+        suggested_title=out.suggested_title,
+        target_company=out.target_company,
+        target_role=out.target_role,
+        match_score=out.match_score,
+        matched_skills=out.matched_skills,
+        missing_skills=out.missing_skills,
+        key_changes=out.key_changes,
+        advice=out.advice,
+        cover_pitch=out.cover_pitch,
         provider=result["provider"],
     )
