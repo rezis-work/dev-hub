@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from typing import TypedDict
 
@@ -9,6 +10,15 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.providers import get_chat_model
+
+logger = logging.getLogger(__name__)
+
+
+def _structured_llm(settings: Settings, schema: type[BaseModel]):
+    model = get_chat_model(settings)
+    if settings.resolved_provider() == "openai":
+        return model.with_structured_output(schema, method="function_calling")
+    return model.with_structured_output(schema)
 from app.schemas.cv import (
     AssistCVRequest,
     AssistCVResponse,
@@ -74,7 +84,7 @@ def _make_bullet_graph(settings: Settings):
         if provider == "mock":
             return _mock_enhance_bullet(state)
 
-        llm = get_chat_model(settings).with_structured_output(_BulletLLMOutput)
+        llm = _structured_llm(settings, _BulletLLMOutput)
         sys_prompt = (
             "You are a staff software engineering career coach. Rewrite resume bullets using the "
             "Google XYZ formula (Accomplished X as measured by Y, by doing Z). Never invent fake "
@@ -259,7 +269,7 @@ def _make_tailor_graph(settings: Settings):
         if provider == "mock":
             return {"output": _mock_tailor_cv(state), "provider": "mock"}
 
-        llm = get_chat_model(settings).with_structured_output(_TailorLLMOutput)
+        llm = _structured_llm(settings, _TailorLLMOutput)
         sys_prompt = (
             "You are a technical recruiter and staff engineer helping tailor a developer's CV to "
             "a target job description. Be honest about skill gaps, never fabricate experience, and "
@@ -383,7 +393,7 @@ def _make_bootstrap_graph(settings: Settings):
         if provider == "mock":
             return _mock_bootstrap_cv(state["raw_text"])
 
-        llm = get_chat_model(settings).with_structured_output(CVContent)
+        llm = _structured_llm(settings, CVContent)
         sys_prompt = (
             "Extract a clean, structured software engineering CV JSON object from the provided raw "
             "resume or bio text. Keep bullets crisp and preserve factual accuracy without fabricating details."
@@ -548,7 +558,7 @@ def _make_assist_graph(settings: Settings):
         if provider == "mock":
             return {"output": _mock_assist_cv(state), "provider": "mock"}
 
-        llm = get_chat_model(settings).with_structured_output(_AssistCVLLMOutput)
+        llm = _structured_llm(settings, _AssistCVLLMOutput)
         sys_prompt = (
             "You are an elite technical resume writer and staff engineer career coach. "
             "Given the user's natural-language instructions, optional DevHub profile/projects context, "
@@ -574,7 +584,8 @@ def _make_assist_graph(settings: Settings):
             )
             out.cv = _ensure_cv_ids(out.cv)
             return {"output": out, "provider": provider}
-        except Exception:
+        except Exception as exc:
+            logger.warning("cv_assist_llm_failed: %s", exc)
             if settings.ai_fallback_to_mock:
                 return {"output": _mock_assist_cv(state), "provider": "mock"}
             raise
@@ -727,7 +738,7 @@ def _make_generate_tailored_graph(settings: Settings):
         if provider == "mock":
             return {"output": _mock_generate_tailored(state), "provider": "mock"}
 
-        llm = get_chat_model(settings).with_structured_output(_GeneratedTailoredLLMOutput)
+        llm = _structured_llm(settings, _GeneratedTailoredLLMOutput)
         sys_prompt = (
             "You are a principal software engineer and technical recruiter creating a personalized, "
             "ATS-optimized CV for a specific job posting from the candidate's Master CV.\n"
@@ -755,7 +766,8 @@ def _make_generate_tailored_graph(settings: Settings):
             )
             out.cv = _ensure_cv_ids(out.cv)
             return {"output": out, "provider": provider}
-        except Exception:
+        except Exception as exc:
+            logger.warning("cv_generate_tailored_llm_failed: %s", exc)
             if settings.ai_fallback_to_mock:
                 return {"output": _mock_generate_tailored(state), "provider": "mock"}
             raise
