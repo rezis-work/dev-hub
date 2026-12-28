@@ -525,6 +525,7 @@ class AssistCVState(TypedDict):
     instruction: str
     current_cv: CVContent | None
     profile_context: str
+    section: str
     mode: str
     output: _AssistCVLLMOutput | None
     provider: str
@@ -552,6 +553,34 @@ def _ensure_cv_ids(cv: CVContent) -> CVContent:
     return cv
 
 
+def _merge_section_only(original: CVContent | None, updated: CVContent, section: str) -> CVContent:
+    """When editing a single CV section, keep all other sections strictly preserved."""
+    if original is None or not section:
+        return _ensure_cv_ids(updated)
+    merged = original.model_copy(deep=True)
+    sec = section.strip().lower()
+    if sec == "summary":
+        if updated.full_name:
+            merged.full_name = updated.full_name
+        if updated.title:
+            merged.title = updated.title
+        if updated.location:
+            merged.location = updated.location
+        if updated.summary:
+            merged.summary = updated.summary
+    elif sec == "skills":
+        merged.skills = updated.skills
+    elif sec == "experience":
+        merged.experience = updated.experience
+    elif sec == "projects":
+        merged.projects = updated.projects
+    elif sec == "education":
+        merged.education = updated.education
+    else:
+        return _ensure_cv_ids(updated)
+    return _ensure_cv_ids(merged)
+
+
 def _make_assist_graph(settings: Settings):
     async def synthesize_node(state: AssistCVState) -> dict:
         provider = settings.resolved_provider()
@@ -559,19 +588,28 @@ def _make_assist_graph(settings: Settings):
             return {"output": _mock_assist_cv(state), "provider": "mock"}
 
         llm = _structured_llm(settings, _AssistCVLLMOutput)
+        section_rule = ""
+        if state["section"]:
+            section_rule = (
+                f"\n6. TARGET SECTION ONLY: Focus strictly on updating the '{state['section']}' section "
+                "based on the user's request (which may be dictated by voice). Leave all other sections intact."
+            )
         sys_prompt = (
             "You are an elite technical resume writer and staff engineer career coach. "
-            "Given the user's natural-language instructions, optional DevHub profile/projects context, "
+            "Given the user's natural-language or voice-dictated instructions, optional DevHub profile/projects context, "
             "and optional existing CV JSON, output an ATS-ready structured CVContent JSON.\n"
             "Rules:\n"
             "1. Never invent fake employers, fake degrees, or fabricated metrics. If metrics are missing, "
-            "write crisp, strong action-oriented engineering bullets (or use clear placeholders like [X%] only when explicitly helpful).\n"
+            "write crisp, strong action-oriented engineering bullets.\n"
             "2. When editing an existing CV, preserve all existing truthful sections unless the user asked to modify/remove them.\n"
             "3. Deduplicate skills and put the strongest core technologies first.\n"
             "4. Keep the executive summary 2–3 tight sentences focused on impact, stack, and domain.\n"
             "5. Ensure every experience, project, and education item has a stable string id."
+            + section_rule
         )
         parts = [f"Mode: {state['mode']}"]
+        if state["section"]:
+            parts.append(f"Target Section: {state['section']}")
         if state["profile_context"]:
             parts.append(f"DevHub Profile & Shipped Projects Context:\n{state['profile_context']}")
         if state["current_cv"] is not None:
@@ -582,7 +620,7 @@ def _make_assist_graph(settings: Settings):
             out: _AssistCVLLMOutput = await llm.ainvoke(
                 [SystemMessage(content=sys_prompt), HumanMessage(content="\n\n".join(parts))]
             )
-            out.cv = _ensure_cv_ids(out.cv)
+            out.cv = _merge_section_only(state["current_cv"], out.cv, state["section"])
             return {"output": out, "provider": provider}
         except Exception as exc:
             logger.warning("cv_assist_llm_failed: %s", exc)
@@ -621,6 +659,9 @@ def _mock_assist_cv(state: AssistCVState) -> _AssistCVLLMOutput:
             seen.add(sk.lower())
 
     changes: list[str] = []
+    sec = state.get("section", "").strip().lower()
+    inst = state["instruction"].strip()
+
     if state["mode"] == "create":
         if not base.summary:
             top = ", ".join(base.skills[:5]) or "full-stack systems"
@@ -631,8 +672,73 @@ def _mock_assist_cv(state: AssistCVState) -> _AssistCVLLMOutput:
         changes.append("Generated structured CV from your natural-language description and DevHub context.")
         if detected_skills:
             changes.append(f"Extracted {len(detected_skills)} core skills ({', '.join(detected_skills[:4])}).")
+    elif sec == "summary":
+        top = ", ".join(base.skills[:5]) or "modern web & backend systems"
+        base.summary = (
+            f"{base.title or 'Software Engineer'} specializing in {top}. "
+            f"{inst.rstrip('.')}. Focused on shipping reliable, high-impact systems from architecture to production."
+        )
+        changes.append("Rewrote your executive summary using your prompt and current stack.")
+    elif sec == "skills":
+        # Also pull keywords from existing experience/projects
+        exp_blob = " ".join(
+            [base.title, base.summary]
+            + [" ".join([e.role, e.company, *e.highlights]) for e in base.experience]
+            + [" ".join([p.name, p.description, *p.tech]) for p in base.projects]
+        ).lower()
+        for kw in KNOWN_TECH_KEYWORDS:
+            if re.search(rf"\b{re.escape(kw.lower())}\b", exp_blob) and kw.lower() not in seen:
+                base.skills.append(kw)
+                seen.add(kw.lower())
+        changes.append(f"Updated skills list ({len(base.skills)} total technologies) from your prompt and experience.")
+    elif sec == "experience":
+        company_match = re.search(r"\bat\s+([A-Z][A-Za-z0-9 &._-]{1,40})", inst)
+        role_match = re.search(r"\b((?:Senior|Staff|Lead|Founding|Principal|Junior)?\s*(?:Software|Backend|Frontend|Full[- ]?Stack|AI|Platform|Growth|Product)?\s*(?:Engineer|Developer|Architect|Lead|Manager))\b", inst, re.IGNORECASE)
+        years_match = re.search(r"\b(20\d{2})\s*(?:[-–to]+)\s*(20\d{2}|present|now)\b", inst, re.IGNORECASE)
+        if any(w in inst.lower() for w in ("add", "worked", "at ", "role", "joined", "led")):
+            new_exp = CVExperience(
+                id=f"exp-{len(base.experience) + 1}",
+                company=company_match.group(1).strip(" .,") if company_match else "Engineering Team",
+                role=role_match.group(1).strip() if role_match else (base.title or "Software Engineer"),
+                location=base.location or "Remote",
+                start_date=years_match.group(1) if years_match else "2023",
+                end_date=years_match.group(2).title() if years_match else "Present",
+                highlights=[inst.rstrip(".") + "."],
+            )
+            base.experience = [new_exp, *base.experience]
+            changes.append(f"Added experience entry for {new_exp.role} at {new_exp.company}.")
+        elif base.experience:
+            for exp in base.experience[:2]:
+                if exp.highlights:
+                    exp.highlights[0] = (
+                        f"{exp.highlights[0].rstrip('.')} — delivered with measurable reliability and production impact."
+                    )
+            changes.append("Strengthened experience bullets with clearer ownership and impact phrasing.")
+    elif sec == "projects":
+        name_match = re.search(r"(?:called|named|project|built)\s+([A-Z][A-Za-z0-9._-]{1,36})", inst)
+        proj_name = name_match.group(1).strip(" .,") if name_match else "Featured Engineering Project"
+        new_proj = CVProject(
+            id=f"proj-{len(base.projects) + 1}",
+            name=proj_name,
+            url=base.github,
+            tech=(detected_skills or base.skills)[:5],
+            description=inst.rstrip(".") + ".",
+        )
+        base.projects = [new_proj, *base.projects]
+        changes.append(f"Added project '{proj_name}' with {len(new_proj.tech)} tech tags.")
+    elif sec == "education":
+        period_match = re.search(r"\b(19\d{2}|20\d{2})\s*[-–to]+\s*(20\d{2}|present)\b", inst, re.IGNORECASE)
+        school_match = re.search(r"(?:at|from)\s+([A-Z][A-Za-z0-9 .&-]{2,50})", inst)
+        degree_match = re.search(r"\b((?:B\.?S\.?|M\.?S\.?|B\.?A\.?|Ph\.?D\.?|Bachelor|Master)[^,.;\n]{0,45})", inst, re.IGNORECASE)
+        new_edu = CVEducation(
+            id=f"edu-{len(base.education) + 1}",
+            school=school_match.group(1).strip(" .,") if school_match else inst[:60],
+            degree=degree_match.group(1).strip(" .,") if degree_match else "Computer Science / Engineering",
+            period=f"{period_match.group(1)} – {period_match.group(2).title()}" if period_match else "",
+        )
+        base.education = [new_edu, *base.education]
+        changes.append(f"Updated education section with {new_edu.school}.")
     else:
-        inst = state["instruction"].strip()
         if not base.summary or "summary" in inst.lower():
             top = ", ".join(base.skills[:5]) or "modern web & backend systems"
             base.summary = (
@@ -652,7 +758,7 @@ def _mock_assist_cv(state: AssistCVState) -> _AssistCVLLMOutput:
         if not changes:
             changes.append("Updated CV structure and phrasing based on your AI instruction.")
 
-    base = _ensure_cv_ids(base)
+    base = _merge_section_only(state["current_cv"], base, sec)
     suggested_title = f"{base.title or 'Software Engineer'} CV"
     return _AssistCVLLMOutput(
         cv=base,
@@ -668,6 +774,7 @@ async def run_assist_cv(req: AssistCVRequest, settings: Settings) -> AssistCVRes
             "instruction": req.instruction,
             "current_cv": req.current_cv,
             "profile_context": req.profile_context,
+            "section": req.section.strip().lower(),
             "mode": "create",
             "output": None,
             "provider": settings.resolved_provider(),

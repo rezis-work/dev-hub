@@ -143,6 +143,40 @@ def test_assist_cv_create_and_edit():
     assert len(body["changes_summary"]) >= 1
 
 
+def test_assist_cv_section_scoped_preserves_other_sections():
+    base_cv = {
+        "full_name": "Ada Lovelace",
+        "title": "Senior Backend Engineer",
+        "summary": "Original summary that must stay intact.",
+        "skills": ["Go", "PostgreSQL"],
+        "experience": [
+            {
+                "id": "exp-1",
+                "company": "Acme",
+                "role": "Senior Engineer",
+                "highlights": ["Original bullet."],
+            }
+        ],
+        "projects": [],
+        "education": [],
+    }
+    resp = client.post(
+        "/internal/cv/assist",
+        headers=_headers(),
+        json={
+            "section": "projects",
+            "instruction": "Add my project called DevHub built with Go, SvelteKit, and LangGraph.",
+            "current_cv": base_cv,
+        },
+    )
+    assert resp.status_code == 200
+    cv = resp.json()["cv"]
+    assert cv["summary"] == "Original summary that must stay intact."
+    assert len(cv["experience"]) == 1
+    assert len(cv["projects"]) == 1
+    assert cv["projects"][0]["name"] == "DevHub"
+
+
 def test_generate_tailored_cv_for_job():
     resp = client.post(
         "/internal/cv/generate-tailored",

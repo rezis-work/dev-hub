@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import TailorJobModal from '$lib/components/TailorJobModal.svelte';
+	import VoiceInputButton from '$lib/components/VoiceInputButton.svelte';
 	import type { CV, CVTemplate } from '$lib/types';
 	import type { ActionData, PageData } from './$types';
 	import {
@@ -203,16 +204,22 @@
 		<!-- Conversational "Tell AI to Build Your CV" Studio Panel -->
 		{#if showAIBuilder || data.cvs.length === 0}
 			<section class="mt-6 overflow-hidden rounded-2xl border border-emerald-500/35 bg-gradient-to-b from-emerald-950/25 via-zinc-950/90 to-zinc-950 p-5 shadow-[0_20px_50px_-20px_rgba(16,185,129,0.2)] sm:p-6">
-				<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex flex-wrap items-start justify-between gap-3">
 					<div>
 						<div class="flex items-center gap-2 text-sm font-semibold text-emerald-300">
 							<Sparkles class="h-4 w-4" aria-hidden="true" />
-							<span>Tell AI to Build Your Master CV</span>
+							<span>Tell or Talk to AI to Build Your Master CV</span>
 						</div>
 						<p class="mt-1 text-xs leading-relaxed text-zinc-400">
-							Describe your roles, projects, and achievements in plain English — or paste an old resume/LinkedIn bio. LangGraph builds a complete structured CV you can tailor to every job.
+							Type or click <strong class="text-zinc-200">Talk to AI</strong> to speak about your roles, projects, and achievements — or paste an old resume. LangGraph builds a complete structured CV you can tailor to every job.
 						</p>
 					</div>
+					<VoiceInputButton
+						bind:value={aiPrompt}
+						label="Talk to AI"
+						disabled={generatingAI}
+						onVoiceError={(msg) => (aiError = msg)}
+					/>
 				</div>
 
 				<!-- Starter prompt chips -->

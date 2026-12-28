@@ -111,9 +111,10 @@ class FetchJobResponse(BaseModel):
 
 
 class AssistCVRequest(BaseModel):
-    instruction: str = Field(min_length=10, max_length=8000)
+    instruction: str = Field(min_length=5, max_length=8000)
     current_cv: CVContent | None = None
     profile_context: str = Field(default="", max_length=6000)
+    section: str = Field(default="", max_length=32)  # "" | summary | skills | experience | projects | education
 
 
 class AssistCVResponse(BaseModel):

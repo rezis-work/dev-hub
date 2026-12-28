@@ -66,6 +66,7 @@ type generateAICVPayload struct {
 type assistCVPayload struct {
 	Instruction string            `json:"instruction"`
 	Content     *domain.CVContent `json:"content,omitempty"`
+	Section     string            `json:"section,omitempty"`
 }
 
 type createTailoredCVPayload struct {
@@ -701,9 +702,15 @@ func (s *Server) handleAssistCV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	instruction := strings.TrimSpace(req.Instruction)
-	if len(instruction) < 10 {
-		writeError(w, http.StatusBadRequest, "instruction must be at least 10 characters")
+	if len(instruction) < 5 {
+		writeError(w, http.StatusBadRequest, "instruction must be at least 5 characters")
 		return
+	}
+	section := strings.ToLower(strings.TrimSpace(req.Section))
+	switch section {
+	case "", "summary", "skills", "experience", "projects", "education":
+	default:
+		section = ""
 	}
 
 	var current domain.CVContent
@@ -728,6 +735,7 @@ func (s *Server) handleAssistCV(w http.ResponseWriter, r *http.Request) {
 		Instruction:    instruction,
 		CurrentCV:      &current,
 		ProfileContext: profileCtx,
+		Section:        section,
 	})
 	if err != nil {
 		s.logger.Error("ai_assist_cv_failed", "user_id", user.ID, "cv_id", cvID, "error", err)

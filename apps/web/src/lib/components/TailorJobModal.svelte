@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import VoiceInputButton from '$lib/components/VoiceInputButton.svelte';
 	import type { CV, CVTemplate, FetchJobResponse } from '$lib/types';
 	import {
 		AlertTriangle,
@@ -316,18 +317,27 @@
 					{/if}
 				</div>
 
-				<!-- Option 2 · Paste Job Description -->
+				<!-- Option 2 · Paste or Dictate Job Description -->
 				<div>
-					<div class="flex items-center justify-between">
+					<div class="flex flex-wrap items-center justify-between gap-2">
 						<label for="tailor-jd-text" class="flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-300">
 							<Briefcase class="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
 							<span>Option 2 · Job Description</span>
 						</label>
-						<span class="font-mono text-[10px] text-zinc-500">
-							{jobDescription.trim().length > 0
-								? `${jobDescription.trim().length.toLocaleString()} chars`
-								: 'Auto-filled from URL or paste directly'}
-						</span>
+						<div class="flex items-center gap-2">
+							<span class="font-mono text-[10px] text-zinc-500">
+								{jobDescription.trim().length > 0
+									? `${jobDescription.trim().length.toLocaleString()} chars`
+									: 'Auto-filled, pasted, or spoken'}
+							</span>
+							<VoiceInputButton
+								bind:value={jobDescription}
+								compact={true}
+								label="Talk"
+								disabled={generating}
+								onVoiceError={(msg) => (errorMsg = msg)}
+							/>
+						</div>
 					</div>
 					<textarea
 						id="tailor-jd-text"
@@ -369,15 +379,24 @@
 
 				<div>
 					<label for="tailor-instructions" class="block font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-						Extra AI instructions (optional)
+						Extra AI instructions (optional — type or talk)
 					</label>
-					<input
-						id="tailor-instructions"
-						type="text"
-						bind:value={instructions}
-						placeholder="e.g. Emphasize my Go distributed systems, AI agents, and founding-engineer ownership"
-						class="field-input mt-1.5 text-xs"
-					/>
+					<div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
+						<input
+							id="tailor-instructions"
+							type="text"
+							bind:value={instructions}
+							placeholder="e.g. Emphasize my Go distributed systems, AI agents, and founding-engineer ownership"
+							class="field-input flex-1 text-xs"
+						/>
+						<VoiceInputButton
+							bind:value={instructions}
+							compact={true}
+							label="Talk"
+							disabled={generating}
+							onVoiceError={(msg) => (errorMsg = msg)}
+						/>
+					</div>
 				</div>
 
 				<!-- Footer CTAs -->

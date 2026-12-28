@@ -2,7 +2,9 @@
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import CVPreview from '$lib/components/CVPreview.svelte';
+	import SectionAIBar from '$lib/components/SectionAIBar.svelte';
 	import TailorJobModal from '$lib/components/TailorJobModal.svelte';
+	import VoiceInputButton from '$lib/components/VoiceInputButton.svelte';
 	import type {
 		AssistCVResponse,
 		CVContent,
@@ -76,6 +78,7 @@
 
 	let assistPrompt = $state('');
 	let assisting = $state(false);
+	let assistingSection = $state<string | null>(null);
 	let assistChanges = $state<string[]>([]);
 	let undoSnapshot = $state<CVContent | null>(null);
 
@@ -285,19 +288,20 @@
 		}
 	}
 
-	async function runAssistCV(customInstruction?: string) {
+	async function runAssistCV(customInstruction?: string, section = '') {
 		const instruction = (customInstruction ?? assistPrompt).trim();
-		if (instruction.length < 10) {
-			errorToast = 'Tell the AI what to fill in, add, or rewrite (at least 10 characters).';
+		if (instruction.length < 5) {
+			errorToast = 'Tell or speak to the AI what to fill in, add, or rewrite (at least 5 characters).';
 			return;
 		}
 		assisting = true;
+		assistingSection = section || 'all';
 		errorToast = null;
 		try {
 			const res = await fetch(`/api/resumes/${data.cv.id}/ai/assist`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ instruction, content })
+				body: JSON.stringify({ instruction, content, section })
 			});
 			const body = (await res.json()) as AssistCVResponse & { error?: string };
 			if (!res.ok || !body.content) {
@@ -307,12 +311,13 @@
 			undoSnapshot = structuredClone($state.snapshot(content));
 			content = body.content;
 			assistChanges = body.changes_summary ?? ['Updated CV based on your instruction.'];
-			assistPrompt = '';
-			savedToast = 'AI updated CV — click Save to persist';
+			if (!section) assistPrompt = '';
+			savedToast = section ? `AI updated ${section} — click Save` : 'AI updated CV — click Save to persist';
 		} catch (err) {
 			errorToast = err instanceof Error ? err.message : 'AI service unreachable';
 		} finally {
 			assisting = false;
+			assistingSection = null;
 		}
 	}
 
@@ -708,24 +713,32 @@
 									void runAssistCV();
 								}
 							}}
-							placeholder="e.g. Add my role at Acme (2023-Present) building Go APIs, or quantify all bullets..."
-							aria-label="Tell AI how to update this CV"
+							placeholder="Type or click Talk: 'Add my role at Acme (2023-Present) building Go APIs...'"
+							aria-label="Tell or speak to AI how to update this CV"
 							class="field-input flex-1 text-xs"
 						/>
-						<button
-							type="button"
-							disabled={assisting}
-							onclick={() => runAssistCV()}
-							class="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
-						>
-							{#if assisting}
-								<Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-								<span>Updating…</span>
-							{:else}
-								<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-								<span>Apply with AI</span>
-							{/if}
-						</button>
+						<div class="flex items-center gap-2">
+							<VoiceInputButton
+								bind:value={assistPrompt}
+								label="Talk"
+								disabled={assisting}
+								onVoiceError={(msg) => (errorToast = msg)}
+							/>
+							<button
+								type="button"
+								disabled={assisting}
+								onclick={() => runAssistCV()}
+								class="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+							>
+								{#if assisting && assistingSection === 'all'}
+									<Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+									<span>Updating…</span>
+								{:else}
+									<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+									<span>Apply with AI</span>
+								{/if}
+							</button>
+						</div>
 					</div>
 
 					<div class="mt-2.5 flex flex-wrap gap-1.5">
@@ -758,9 +771,24 @@
 
 				<!-- Basics -->
 				<section class="surface-card space-y-3 p-5">
-					<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-						Header &amp; Summary
-					</h2>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+							Header &amp; Summary
+						</h2>
+					</div>
+					<SectionAIBar
+						section="summary"
+						sectionLabel="Header & Summary"
+						placeholder="Talk or type: 'Write a sharp 2-sentence summary for a Senior Go & AI Engineer...'"
+						quickPrompts={[
+							'Generate summary from my experience & profile',
+							'Make summary sharper and senior-level',
+							'Focus summary on startups & 0-to-1 shipping'
+						]}
+						busy={assisting && assistingSection === 'summary'}
+						onApply={(sec, inst) => runAssistCV(inst, sec)}
+						onVoiceError={(msg) => (errorToast = msg)}
+					/>
 					<div class="grid gap-3 sm:grid-cols-2">
 						<input type="text" bind:value={content.full_name} placeholder="Full name" class="field-input" />
 						<input type="text" bind:value={content.title} placeholder="Title (e.g. Senior Backend Engineer)" class="field-input" />
@@ -782,6 +810,19 @@
 					<h2 class="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
 						Technical Skills
 					</h2>
+					<SectionAIBar
+						section="skills"
+						sectionLabel="Technical Skills"
+						placeholder="Talk or type: 'Add Go, Kubernetes, Redis, LangGraph and put backend first...'"
+						quickPrompts={[
+							'Extract all skills from my experience & projects',
+							'Put core backend & AI stack first',
+							'Deduplicate and clean up skills'
+						]}
+						busy={assisting && assistingSection === 'skills'}
+						onApply={(sec, inst) => runAssistCV(inst, sec)}
+						onVoiceError={(msg) => (errorToast = msg)}
+					/>
 					<div class="flex gap-2">
 						<input
 							type="text"
@@ -840,6 +881,19 @@
 							Add Role
 						</button>
 					</div>
+					<SectionAIBar
+						section="experience"
+						sectionLabel="Experience"
+						placeholder="Talk or type: 'Add my role as Senior Go Engineer at Acme 2022-2025 scaling payments API...'"
+						quickPrompts={[
+							'Quantify all experience bullets with XYZ metrics',
+							'Make bullets more concise and senior-level',
+							'Highlight architecture & leadership ownership'
+						]}
+						busy={assisting && assistingSection === 'experience'}
+						onApply={(sec, inst) => runAssistCV(inst, sec)}
+						onVoiceError={(msg) => (errorToast = msg)}
+					/>
 
 					{#each content.experience as exp, expIdx}
 						<div class="space-y-3 rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4">
@@ -960,6 +1014,19 @@
 							Add Project
 						</button>
 					</div>
+					<SectionAIBar
+						section="projects"
+						sectionLabel="Projects"
+						placeholder="Talk or type: 'Add my DevHub project built with Go, SvelteKit, and LangGraph...'"
+						quickPrompts={[
+							'Pull my shipped DevHub projects into this CV',
+							'Sharpen project descriptions with architecture & impact',
+							'Tag key technologies on every project'
+						]}
+						busy={assisting && assistingSection === 'projects'}
+						onApply={(sec, inst) => runAssistCV(inst, sec)}
+						onVoiceError={(msg) => (errorToast = msg)}
+					/>
 					{#each content.projects as proj, idx}
 						<div class="space-y-2.5 rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4">
 							<div class="flex justify-between">
@@ -1013,6 +1080,18 @@
 							Add Education
 						</button>
 					</div>
+					<SectionAIBar
+						section="education"
+						sectionLabel="Education"
+						placeholder="Talk or type: 'Add B.S. Computer Science at Tbilisi State University 2019-2023...'"
+						quickPrompts={[
+							'Clean up degree & date formatting',
+							'Make education section concise & ATS-ready'
+						]}
+						busy={assisting && assistingSection === 'education'}
+						onApply={(sec, inst) => runAssistCV(inst, sec)}
+						onVoiceError={(msg) => (errorToast = msg)}
+					/>
 					{#each content.education as edu, idx}
 						<div class="grid gap-2 rounded-xl border border-white/[0.07] bg-zinc-950/75 p-4 sm:grid-cols-3">
 							<input type="text" bind:value={edu.school} placeholder="School / University" class="field-input py-2 text-xs" />

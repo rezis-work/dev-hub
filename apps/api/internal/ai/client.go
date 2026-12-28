@@ -106,6 +106,7 @@ type AssistCVRequest struct {
 	Instruction    string            `json:"instruction"`
 	CurrentCV      *domain.CVContent `json:"current_cv,omitempty"`
 	ProfileContext string            `json:"profile_context,omitempty"`
+	Section        string            `json:"section,omitempty"`
 }
 
 type AssistCVResponse struct {

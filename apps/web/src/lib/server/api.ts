@@ -428,7 +428,7 @@ export function assistCV(
 	fetchFn: typeof fetch,
 	sessionToken: string,
 	cvId: string,
-	payload: { instruction: string; content?: CVContent }
+	payload: { instruction: string; content?: CVContent; section?: string }
 ) {
 	return apiRequest<AssistCVResponse>(
 		fetchFn,
