@@ -113,7 +113,7 @@
 		errorToast = null;
 		savedToast = null;
 		try {
-			const res = await fetch(`/api/cvs/${data.cv.id}`, {
+			const res = await fetch(`/api/resumes/${data.cv.id}`, {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -142,7 +142,7 @@
 
 	async function removeCV() {
 		if (!confirm('Delete this CV permanently?')) return;
-		const res = await fetch(`/api/cvs/${data.cv.id}`, { method: 'DELETE' });
+		const res = await fetch(`/api/resumes/${data.cv.id}`, { method: 'DELETE' });
 		if (res.ok) {
 			await goto('/cv');
 		} else {
@@ -225,7 +225,7 @@
 		enhancingKey = key;
 		errorToast = null;
 		try {
-			const res = await fetch(`/api/cvs/${data.cv.id}/ai/enhance-bullet`, {
+			const res = await fetch(`/api/resumes/${data.cv.id}/ai/enhance-bullet`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -263,7 +263,7 @@
 		tailoring = true;
 		errorToast = null;
 		try {
-			const res = await fetch(`/api/cvs/${data.cv.id}/ai/tailor`, {
+			const res = await fetch(`/api/resumes/${data.cv.id}/ai/tailor`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -294,7 +294,7 @@
 		assisting = true;
 		errorToast = null;
 		try {
-			const res = await fetch(`/api/cvs/${data.cv.id}/ai/assist`, {
+			const res = await fetch(`/api/resumes/${data.cv.id}/ai/assist`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ instruction, content })
@@ -331,7 +331,7 @@
 		tailorUrlNote = null;
 		errorToast = null;
 		try {
-			const res = await fetch('/api/cvs/ai/fetch-job', {
+			const res = await fetch('/api/resumes/ai/fetch-job', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ url })

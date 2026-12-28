@@ -72,7 +72,7 @@
 		errorMsg = null;
 		fetchBanner = null;
 		try {
-			const res = await fetch('/api/cvs/ai/fetch-job', {
+			const res = await fetch('/api/resumes/ai/fetch-job', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ url })
@@ -126,7 +126,7 @@
 		generating = true;
 		errorMsg = null;
 		try {
-			const res = await fetch(`/api/cvs/${encodeURIComponent(selectedMasterId)}/ai/create-tailored`, {
+			const res = await fetch(`/api/resumes/${encodeURIComponent(selectedMasterId)}/ai/create-tailored`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({

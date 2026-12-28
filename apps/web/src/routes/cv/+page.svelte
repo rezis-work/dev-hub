@@ -90,7 +90,7 @@
 		generatingAI = true;
 		aiError = null;
 		try {
-			const res = await fetch('/api/cvs/ai/generate', {
+			const res = await fetch('/api/resumes/ai/generate', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -118,7 +118,7 @@
 		if (!confirm(`Delete "${cv.title}" permanently?`)) return;
 		deletingId = cv.id;
 		try {
-			const res = await fetch(`/api/cvs/${encodeURIComponent(cv.id)}`, { method: 'DELETE' });
+			const res = await fetch(`/api/resumes/${encodeURIComponent(cv.id)}`, { method: 'DELETE' });
 			if (res.ok) {
 				await invalidateAll();
 			}
